@@ -40,10 +40,10 @@ export default function Datetime({
       </svg>
       {modDatetime && modDatetime > pubDatetime ? (
         <span className={`italic ${size === "sm" ? "text-sm" : "text-base"}`}>
-          Updated:
+          更新于：
         </span>
       ) : (
-        <span className="sr-only">Published:</span>
+        <span className="sr-only">发布于：</span>
       )}
       <span className={`italic ${size === "sm" ? "text-sm" : "text-base"}`}>
         <FormattedDatetime
@@ -76,7 +76,7 @@ const FormattedDatetime = ({ pubDatetime, modDatetime }: DatetimesProps) => {
     <>
       <time dateTime={myDatetime.toISOString()}>{date}</time>
       <span aria-hidden="true"> | </span>
-      <span className="sr-only">&nbsp;at&nbsp;</span>
+      <span className="sr-only">&nbsp;</span>
       <span className="text-nowrap">{time}</span>
     </>
   );
@@ -90,7 +90,7 @@ const EditPost = ({ editPost, postId }: EditPostProps) => {
   if (appendFilePath && postId) {
     editPostUrl += `/${postId}`;
   }
-  const editPostText = editPost?.text ?? SITE?.editPost?.text ?? "Edit";
+  const editPostText = editPost?.text ?? SITE?.editPost?.text ?? "编辑";
 
   return (
     showEditPost && (

@@ -1,0 +1,31 @@
+---
+import { SITE } from "@config";
+import Posts from "@layouts/Posts.astro";
+import type { Page } from "astro";
+import { type CollectionEntry, getCollection } from "astro:content";
+import getSortedPosts from "@utils/getSortedPosts";
+
+const sortedPosts = getSortedPosts(await getCollection("blog"));
+const total = sortedPosts.length;
+const lastPage = Math.max(1, Math.ceil(total / SITE.postPerPage));
+const data = sortedPosts.slice(0, SITE.postPerPage);
+
+const page: Page<CollectionEntry<"blog">> = {
+  data,
+  start: 0,
+  end: Math.max(0, data.length - 1),
+  size: SITE.postPerPage,
+  total,
+  currentPage: 1,
+  lastPage,
+  url: {
+    current: "/posts/",
+    prev: undefined,
+    next: lastPage > 1 ? "/posts/page/2/" : undefined,
+    first: undefined,
+    last: lastPage > 1 ? `/posts/page/${lastPage}/` : undefined,
+  },
+};
+---
+
+<Posts {page} />

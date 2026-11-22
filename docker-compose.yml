@@ -1,11 +1,9 @@
-version: '3'
-
 services:
   app:
-    image: node:20
+    image: node:20.18.0
     ports:
       - 4321:4321
     working_dir: /app
-    command: npm run dev -- --host 0.0.0.0
+    command: sh -c "corepack enable && pnpm dev -- --host 0.0.0.0"
     volumes:
       - ./:/app

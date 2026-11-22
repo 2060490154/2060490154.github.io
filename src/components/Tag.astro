@@ -15,7 +15,7 @@ const { tag, tagName, size = "sm" } = Astro.props;
 >
   <a
     href={`/tags/${tag}/`}
-    transition:name={tag}
+    style={`view-transition-name: tag-${tag}`}
     class={`${size === "sm" ? "text-sm" : "text-lg"} pr-2 group`}
   >
     <svg

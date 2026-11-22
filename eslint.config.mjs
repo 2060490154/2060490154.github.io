@@ -17,7 +17,7 @@ export default [
     },
   },
   {
-    files: ["*.astro"],
+    files: ["**/*.astro"],
     languageOptions: {
       parser: astroParser,
       parserOptions: {
@@ -39,6 +39,6 @@ export default [
     },
   },
   {
-    ignores: ["dist/**", ".astro"],
+    ignores: ["dist/**", ".astro", ".wrangler/**"],
   },
 ];

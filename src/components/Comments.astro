@@ -23,14 +23,13 @@ import { GISCUS } from "@config";
   </button>
 </div>
 
-<script is:inline data-astro-rerun define:vars={{ GISCUS }}>
+<script is:inline define:vars={{ GISCUS }}>
   /* Giscus comments loader (click to load)
    * - No React runtime on the blog side: uses the official giscus client script
    * - On demand: mounting the widget pulls ~116 KB of third-party assets
    *   (giscus.app + GitHub avatars), so it only happens when the visitor asks
    *   for it. Readers that never comment never pay for it.
    * - Syncs theme when the user toggles light/dark
-   * - Re-initializes after Astro View Transitions navigations
    */
   (() => {
     const config = GISCUS;
@@ -99,9 +98,6 @@ import { GISCUS } from "@config";
       const container = document.getElementById(containerId);
       const button = document.getElementById(buttonId);
       if (!container || !button) return;
-      if (container.dataset.giscusLoaded === "true") return;
-      if (button.dataset.giscusBound === "true") return;
-      button.dataset.giscusBound = "true";
       button.addEventListener("click", mountGiscus);
     }
 
@@ -114,15 +110,11 @@ import { GISCUS } from "@config";
       );
     }
 
-    if (!window.__giscusInited) {
-      window.__giscusInited = true;
-      window.__giscusThemeObserver = new MutationObserver(syncTheme);
-      window.__giscusThemeObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["data-theme"],
-      });
-      document.addEventListener("astro:page-load", setup);
-    }
+    const themeObserver = new MutationObserver(syncTheme);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     setup();
   })();

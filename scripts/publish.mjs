@@ -2,13 +2,15 @@
 /**
  * 一键发布：提交 → 与远端对齐 → 推送。推送后 Cloudflare Pages 自动构建上线。
  *
- *   pnpm ship                  # 自动生成提交信息
+ *   pnpm ship                  # 自动生成提交信息（有本地 CF Token 时会自动等待并清缓存）
  *   pnpm ship "feat: 新文章"    # 自定义提交信息
  *   pnpm ship --check          # 推送前先本地打包，构建挂了就不推
+ *   pnpm ship --no-flush       # 推送后跳过自动清边缘缓存
  *   pnpm ship --dry-run        # 只告诉我将发生什么，不改仓库
  */
 import { spawnSync } from "node:child_process";
 import process from "node:process";
+import { purgeCache, resolveTokenSync } from "./flush-cache.mjs";
 
 const REMOTE = "origin";
 const BRANCH = "main";
@@ -16,6 +18,7 @@ const BRANCH = "main";
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const withCheck = args.includes("--check");
+const skipFlush = args.includes("--no-flush");
 const customMessage = args
   .filter(arg => !arg.startsWith("--"))
   .join(" ")
@@ -153,15 +156,18 @@ say("");
 say(`✓ 已推送到 ${REMOTE}/${BRANCH}`);
 say("  · Cloudflare Pages 会在 15~30 秒内自动构建上线，稍后刷新 https://ljx520.me 验收");
 
-const touchedPublished = changes.some(
-  change =>
-    change.path.startsWith("src/content/blog/") &&
-    change.code !== "A" &&
-    change.code !== "??"
-);
-
-if (touchedPublished) {
-  say("  · 本次改动了已发布文章：等部署完成后执行 pnpm flush，让边缘和访客立刻看到新版");
+if (!skipFlush && resolveTokenSync()) {
+  try {
+    await purgeCache({ waitSeconds: 25 });
+  } catch (error) {
+    say(
+      `  · 自动清缓存失败（${error instanceof Error ? error.message : String(error)}），可稍后手动执行 pnpm flush`
+    );
+  }
+} else if (!skipFlush) {
+  say(
+    "  · 提示：HTML 边缘缓存已拉长至 7~30 天；若未在 GitHub Actions 配置 CLOUDFLARE_API_TOKEN，请在部署完成后执行 pnpm flush"
+  );
 }
 
 say("");

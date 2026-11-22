@@ -33,15 +33,17 @@ const {
 const { Content } = await post.render();
 
 // KaTeX ships ~29 KB of CSS and only matters for posts that actually contain
-// math. Detect the delimiters in the raw markdown so the stylesheet is pulled
-// in per post instead of on every article page.
-const hasMath = /\$[^$\r\n]+\$|\$\$[\s\S]+?\$\$/.test(post.body ?? "");
+// math. Strip code blocks and inline code first so shell variables or prices
+// like `$HOME` / `$10` do not trigger unnecessary downloads.
+const bodyWithoutCode = (post.body ?? "")
+  .replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "")
+  .replace(/`[^`\r\n]+`/g, "");
+const hasMath = /\$[^$\r\n]+\$|\$\$[\s\S]+?\$\$/.test(bodyWithoutCode);
 
+const siteBase = Astro.site ?? Astro.url.origin;
 const ogImageUrl = typeof ogImage === "string" ? ogImage : ogImage?.src;
-const ogUrl = new URL(
-  ogImageUrl ?? `/posts/${slugifyStr(title)}.png`,
-  Astro.url.origin
-).href;
+const ogUrl = new URL(ogImageUrl ?? `/posts/${slugifyStr(title)}.png`, siteBase)
+  .href;
 
 const layoutProps = {
   title: `${title} | ${SITE.title}`,
@@ -52,6 +54,7 @@ const layoutProps = {
   canonicalURL,
   ogImage: ogUrl,
   scrollSmooth: true,
+  pageType: "article" as const,
 };
 
 /* ========== Prev/Next Posts ========== */
@@ -63,13 +66,15 @@ const allPosts = posts.map(({ data: { title }, slug }) => ({
 
 const currentPostIndex = allPosts.findIndex(a => a.slug === post.slug);
 
-const prevPost = currentPostIndex !== 0 ? allPosts[currentPostIndex - 1] : null;
+const prevPost = currentPostIndex > 0 ? allPosts[currentPostIndex - 1] : null;
 const nextPost =
-  currentPostIndex !== allPosts.length ? allPosts[currentPostIndex + 1] : null;
+  currentPostIndex >= 0 && currentPostIndex < allPosts.length - 1
+    ? allPosts[currentPostIndex + 1]
+    : null;
 ---
 
 <Layout {...layoutProps}>
-  {hasMath && <link rel="stylesheet" href={katexCssHref} />}
+  {hasMath && <link slot="head" rel="stylesheet" href={katexCssHref} />}
   <Header />
 
   <div class="mx-auto flex w-full max-w-3xl justify-start px-2">
@@ -85,7 +90,10 @@ const nextPost =
     </button>
   </div>
   <main id="main-content">
-    <h1 transition:name={slugifyStr(title)} class="post-title inline-block">
+    <h1
+      style={`view-transition-name: post-${slugifyStr(title)}`}
+      class="post-title inline-block"
+    >
       {title}
     </h1>
     <Datetime
@@ -131,7 +139,7 @@ const nextPost =
       {
         prevPost && (
           <a
-            href={`/posts/${prevPost.slug}`}
+            href={`/posts/${prevPost.slug}/`}
             data-astro-prefetch="viewport"
             class="flex w-full gap-1 hover:opacity-75"
           >
@@ -160,7 +168,7 @@ const nextPost =
       {
         nextPost && (
           <a
-            href={`/posts/${nextPost.slug}`}
+            href={`/posts/${nextPost.slug}/`}
             data-astro-prefetch="viewport"
             class="flex w-full justify-end gap-1 text-right hover:opacity-75 sm:col-start-2"
           >
@@ -200,55 +208,51 @@ const nextPost =
   }
 </style>
 
-<script is:inline data-astro-rerun>
+<script is:inline>
   /** Create a progress indicator
    *  at the top */
   function createProgressBar() {
-    // Create the main container div
     const progressContainer = document.createElement("div");
     progressContainer.className =
       "progress-container fixed top-0 z-10 h-1 w-full bg-skin-fill";
 
-    // Create the progress bar div
     const progressBar = document.createElement("div");
     progressBar.className = "progress-bar h-1 w-0 bg-skin-accent";
     progressBar.id = "myBar";
 
-    // Append the progress bar to the progress container
     progressContainer.appendChild(progressBar);
-
-    // Append the progress container to the document body or any other desired parent element
     document.body.appendChild(progressContainer);
   }
   createProgressBar();
 
   /** Update the progress bar
    *  when user scrolls */
-  function updateScrollProgress() {
-    document.addEventListener("scroll", () => {
+  document.addEventListener(
+    "scroll",
+    () => {
+      const myBar = document.getElementById("myBar");
+      if (!myBar) return;
       const winScroll =
         document.body.scrollTop || document.documentElement.scrollTop;
       const height =
         document.documentElement.scrollHeight -
         document.documentElement.clientHeight;
-      const scrolled = (winScroll / height) * 100;
-      if (document) {
-        const myBar = document.getElementById("myBar");
-        if (myBar) {
-          myBar.style.width = scrolled + "%";
-        }
-      }
-    });
-  }
-  updateScrollProgress();
+      const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
+      myBar.style.width = scrolled + "%";
+    },
+    { passive: true }
+  );
 
-  /** Attaches links to headings in the document,
+  /** Attaches links to headings inside the article body,
    *  allowing sharing of sections easily */
   function addHeadingLinks() {
     const headings = Array.from(
-      document.querySelectorAll("h2, h3, h4, h5, h6")
+      document.querySelectorAll(
+        "#article h2, #article h3, #article h4, #article h5, #article h6"
+      )
     );
     for (const heading of headings) {
+      if (!heading.id) continue;
       heading.classList.add("group");
       const link = document.createElement("a");
       link.className =
@@ -267,21 +271,22 @@ const nextPost =
   /** Attaches copy buttons to code blocks in the document,
    * allowing users to copy code easily. */
   function attachCopyButtons() {
-    const copyButtonLabel = "Copy";
-    const codeBlocks = Array.from(document.querySelectorAll("pre"));
+    const copyButtonLabel = "复制";
+    const copiedButtonLabel = "已复制";
+    const codeBlocks = Array.from(document.querySelectorAll("#article pre"));
 
     for (const codeBlock of codeBlocks) {
       const wrapper = document.createElement("div");
       wrapper.style.position = "relative";
 
       const copyButton = document.createElement("button");
+      copyButton.type = "button";
       copyButton.className =
         "copy-code absolute right-3 -top-3 rounded bg-skin-card px-2 py-1 text-xs leading-4 text-skin-base font-medium";
-      copyButton.innerHTML = copyButtonLabel;
+      copyButton.innerText = copyButtonLabel;
       codeBlock.setAttribute("tabindex", "0");
       codeBlock.appendChild(copyButton);
 
-      // wrap codebock with relative parent element
       codeBlock?.parentNode?.insertBefore(wrapper, codeBlock);
       wrapper.appendChild(codeBlock);
 
@@ -295,9 +300,7 @@ const nextPost =
       const text = code?.innerText;
 
       await navigator.clipboard.writeText(text ?? "");
-
-      // visual feedback that task is completed
-      button.innerText = "Copied";
+      button.innerText = copiedButtonLabel;
 
       setTimeout(() => {
         button.innerText = copyButtonLabel;
@@ -308,16 +311,8 @@ const nextPost =
 
   /** Scrolls the document to the top when
    * the "Back to Top" button is clicked. */
-  function backToTop() {
-    document.querySelector("#back-to-top")?.addEventListener("click", () => {
-      document.body.scrollTop = 0; // For Safari
-      document.documentElement.scrollTop = 0; // For Chrome, Firefox, IE and Opera
-    });
-  }
-  backToTop();
-
-  /* Go to page start after page swap */
-  document.addEventListener("astro:after-swap", () =>
-    window.scrollTo({ left: 0, top: 0, behavior: "instant" })
-  );
+  document.querySelector("#back-to-top")?.addEventListener("click", () => {
+    document.body.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+  });
 </script>

@@ -12,6 +12,7 @@ import rehypeKatex from "rehype-katex";
 // https://astro.build/config
 export default defineConfig({
   site: SITE.website,
+  trailingSlash: "always",
   // Prefetch only what the visitor is actually likely to open: post cards and
   // prev/next links carry `data-astro-prefetch="viewport"`; everything else is
   // left alone. `prefetchAll` would fetch every link in the viewport (~66 KB on
@@ -38,11 +39,16 @@ export default defineConfig({
   markdown: {
     remarkPlugins: [
       remarkMath,
-      remarkToc,
+      [
+        remarkToc,
+        {
+          heading: "目录|(table[ -]of[ -])?contents?|toc",
+        },
+      ],
       [
         remarkCollapse,
         {
-          test: "Table of contents",
+          test: "目录|table of contents",
         },
       ],
     ],
@@ -59,7 +65,4 @@ export default defineConfig({
     },
   },
   scopedStyleStrategy: "where",
-  experimental: {
-    contentLayer: true,
-  },
 });

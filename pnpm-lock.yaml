@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@astrojs/check':
-        specifier: ^0.9.3
-        version: 0.9.4(prettier-plugin-astro@0.14.1)(prettier@3.5.3)(typescript@5.8.2)
       '@astrojs/rss':
         specifier: ^4.0.7
         version: 4.0.11
@@ -44,13 +41,10 @@ importers:
       satori:
         specifier: ^0.11.0
         version: 0.11.3
-      tailwindcss:
-        specifier: ^3.4.11
-        version: 3.4.17
-      typescript:
-        specifier: ^5.5.3
-        version: 5.8.2
     devDependencies:
+      '@astrojs/check':
+        specifier: ^0.9.3
+        version: 0.9.4(prettier-plugin-astro@0.14.1)(prettier@3.5.3)(typescript@5.8.2)
       '@astrojs/react':
         specifier: ^3.6.2
         version: 3.6.3(@types/react-dom@18.3.5(@types/react@18.3.18))(@types/react@18.3.18)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
@@ -105,6 +99,12 @@ importers:
       react-dom:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
+      tailwindcss:
+        specifier: ^3.4.11
+        version: 3.4.17
+      typescript:
+        specifier: ^5.5.3
+        version: 5.8.2
       typescript-eslint:
         specifier: ^8.5.0
         version: 8.26.0(eslint@9.21.0(jiti@1.21.7)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.8.2)

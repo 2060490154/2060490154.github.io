@@ -30,7 +30,7 @@
 * **样式框架**：Tailwind CSS v3 + @tailwindcss/typography
 * **离线字体与降级**：
   * **正文字体**：纯原生系统字体栈（macOS/iOS 苹方与 SFMono，Windows 微软雅黑与 Consolas，Linux 文泉驿微米黑与 Liberation Mono）。彻底移除外部 Google Fonts 网络依赖，0ms 渲染无闪烁。
-  * **OpenGraph 本地字体**：`src/assets/fonts/regular.ttf` 与 `bold.ttf` 用于编译期 Satori 封面生成，避免因外网网络波动导致构建超时。
+  * **OpenGraph 本地字体**：`src/assets/fonts/regular.ttf` 与 `bold.ttf` 用于编译期 Satori 西文封面渲染；若标题/简介包含中文等非 ASCII 字符，优先读取可选的本地 `cjk-regular.ttf` / `cjk-bold.ttf`，否则自动按字符子集从 Google Fonts 拉取 `Noto Sans SC`（带 8s 超时与容错降级）。
 
 ### 常用本地命令
 ```bash
@@ -43,6 +43,7 @@ pnpm ship          # 提交 + 推送，触发 Cloudflare Pages 自动部署
 pnpm flush         # 清 Cloudflare 边缘缓存（改老文章后才需要）
 pnpm lint          # ESLint
 pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六节）
+pnpm check         # TypeScript & Astro 模板诊断（astro check）
 ```
 
 ---
@@ -81,7 +82,7 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 
 ### 1. 边缘全站 HTML 缓存（Cache Rules）
 * **规则配置**：在 Cloudflare 中配置了全站缓存规则（匹配 `http.host eq "ljx520.me"`）。
-* **边缘 TTL**：选择 **`使用缓存控制标头（如果存在），否则绕过缓存`**。Cloudflare 免费版“忽略缓存标头、使用固定 TTL”模式最短只能选 2 小时，因此改用尊重源站头的模式：由 `public/_headers` 按页面类型分配 `s-maxage`（列表页 600s / 文章页 86400s / 其余 3600s）。
+* **边缘 TTL**：选择 **`使用缓存控制标头（如果存在），否则绕过缓存`**。Cloudflare 免费版“忽略缓存标头、使用固定 TTL”模式最短只能选 2 小时，且实测边缘的 `stale-while-revalidate` 对 HTML 不生效；因此由 `public/_headers` 将边缘 `s-maxage` 拉长（列表/独立页/RSS **7 天 `604800s`**、文章页 **30 天 `2592000s`**），避免低流量节点频繁过期回源，并在发版后通过 `pnpm ship` / CI 自动清边缘缓存。
 * **浏览器 TTL**：设置为 `接受源服务器 TTL`，实际由 `public/_headers` 的 `max-age` 控制。当前取值是按"跨境握手一次 ~840ms"倒推的：**文章页 3600s、列表页 300s**，让回访者在窗口期内**完全不发请求**；调短会让每次回访都重新付一次握手成本。
 * **收益**：访客打开首页与文章时直接由最近的 Anycast 节点提供服务，首字节时间（TTFB）大幅下降。
 
@@ -89,37 +90,39 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 * **配置文件**：`public/_headers`（打包后位于 `dist/_headers`）。
 * **规则详情**（按页面类型分配 TTL；注意 Cloudflare Pages 会合并**所有**匹配规则的头，因此规则必须互不重叠）：
   ```http
-  # 列表/导航页 —— 新文章 5 分钟内可见
+  # 列表/导航页 —— 边缘驻留 7 天，发版后自动清缓存；浏览器留 5 分钟
   /
   /posts/
+  /posts/page/*
   /tags/*
   /archives/
-    Cache-Control: public, max-age=300, s-maxage=600, stale-while-revalidate=86400
+    Cache-Control: public, max-age=300, s-maxage=604800, stale-while-revalidate=86400
 
-  # 文章详情页 —— 内容稳定，边缘常驻 1 天，浏览器留 1 小时
+  # 文章详情页 —— 内容稳定，边缘常驻 30 天，浏览器留 1 小时
   /posts/:slug/
-    Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800
+    Cache-Control: public, max-age=3600, s-maxage=2592000, stale-while-revalidate=604800
 
   # 独立页
   /about/
   /search/
-    Cache-Control: public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400
+    Cache-Control: public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400
 
   # 订阅与元数据
   /rss.xml
-    Cache-Control: public, max-age=600, s-maxage=3600, stale-while-revalidate=86400
+    Cache-Control: public, max-age=600, s-maxage=604800, stale-while-revalidate=86400
 
   /robots.txt
   /sitemap*
-    Cache-Control: public, max-age=60, s-maxage=3600, stale-while-revalidate=86400
+    Cache-Control: public, max-age=60, s-maxage=86400, stale-while-revalidate=86400
 
   # 构建产物（文件名含内容哈希）—— 1 年 immutable
   /_astro/*
     Cache-Control: public, max-age=31536000, immutable
 
-  # public/assets 下的原样文件（logo.png 等，文件名无哈希）—— 1 天
+  # public/assets 与 public/images 下的原样文件（文件名无哈希）—— 1 天
   # 注意：绝不能给这里加 immutable，否则换图后老访客一年都看不到新图
   /assets/*
+  /images/*
     Cache-Control: public, max-age=86400
 
   # 静态图片
@@ -137,6 +140,8 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
     Strict-Transport-Security: max-age=15552000
     Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
     X-Frame-Options: DENY
+    X-Content-Type-Options: nosniff
+    Referrer-Policy: strict-origin-when-cross-origin
     Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   ```
 * **注意**：`s-maxage` 控制边缘缓存时长，`max-age` 控制浏览器缓存时长（浏览器会忽略 `s-maxage`）。新增页面类型时要在这里显式加规则；**`/*` 只用来下发与缓存无关的响应头**（就是上面那块 HSTS / CSP），一旦 `/*` 里带了 `Cache-Control`，就会与所有具体规则叠加，TTL 变得不可预测。
@@ -151,12 +156,12 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 * **Always Use HTTPS**：`开启`（2026-10-27）。避免访客敲裸域名时先吃一次 `http → https` 的 301 往返——在大陆这就是多付一次跨境连接。
 
 ### 4. 前端交互与加载提速
-* **Astro Prefetch 分级预取（2026-10-27 起）**：`prefetchAll: false` + `defaultStrategy: "hover"`。只给"最可能被点"的链接挂 `data-astro-prefetch`：文章卡片（`Card.tsx`）与上一篇/下一篇用 `viewport`（进视口即拉，手机可用），导航栏 5 个链接用 `hover`（桌面悬停才拉）。原 `prefetchAll: true` 会在首屏页面一口气预取 8 个链接（≈66KB），对移动流量不友好。
+* **Speculation Rules 悬停预渲染 + 原生 CSS 视图过渡**：在 `Layout.astro` 注入 `eagerness: "moderate"` 的原生 `<script type="speculationrules">`（悬停 200ms 或轻触即预渲染目标页，而非 `immediate` 一次性全拉），同时用原生 CSS `@view-transition { navigation: auto; }` 替代 `<ViewTransitions />` 客户端路由，全站每页省去 ~19KB 路由 JS 并让 Chromium 点击切页实现 0ms 激活；不支持 Speculation Rules 的浏览器仍由 Astro Prefetch（卡片 `viewport`、导航 `hover`）兜底。
 * **KaTeX 样式按需加载**：KaTeX CSS 与字体由 Vite 打包成本地 `_astro/` 资源（已移除 cdnjs 外链）。`PostDetails.astro` 用 `import katexCssHref from "katex/dist/katex.min.css?url"` 取资源地址，仅在正文含 `$...$` / `$$...$$` 时才插入 `<link>`。注意：Astro 会把组件里静态 `import` 的 CSS 提升到共享 chunk，所以「条件渲染一个承担 import 的组件」是无效的，必须走 `?url` 才能真正按文章拆包。实测无公式的文章页不再加载这 28KB。
 * **评论区点击加载**：`src/components/Comments.astro` 使用 giscus 官方原生脚本（无 React）。默认只渲染一个「想说点什么？点击加载评论」按钮，**读者点了才注入 `giscus.app/client.js`**。实测文章页从 29 请求 / 153KB 降到 7 请求 / 26KB——挂载一次评论要拉 19 个 giscus 请求（98KB）+ 1 个 GitHub 头像动图（18KB），不点就一分不花。挂载后通过 MutationObserver 移除按钮，15 秒没出 iframe 则降级为「加载失败，点击重试」。
-* **搜索页延迟水合**：`src/pages/search.astro` 的 `SearchBar` 用 `client:idle`（原 `client:load`），先把静态输入框交给浏览器，空闲时才下载 React runtime（135KB，Brotli 后约 40KB）。只有搜索页受影响。
+* **无 React 搜索页**：`src/components/SearchBar.astro` 直接以原生 TypeScript + `Fuse.js` 实现全站搜索（含标题、描述、标签），彻底移除 `135KB` React runtime 依赖。
 * **主题脚本内联**：`toggle-theme.js` 已内联进 `src/layouts/Layout.astro` 的 `<head>`，消除每个页面一次额外请求（原 `public/toggle-theme.js` 已删除）。
-* **中文单字搜索优化**：在 `src/components/Search.tsx` 中将 Fuse.js 最低字符限制改为 1（`minMatchCharLength: 1`），完美解决中文单字（如“学”、“天”）搜不出结果的问题。
+* **中文单字搜索优化**：在 `src/components/SearchBar.astro` 中将 Fuse.js 最低字符限制改为 1（`minMatchCharLength: 1`），完美解决中文单字（如“学”、“天”）搜不出结果的问题。
 
 ---
 
@@ -188,7 +193,7 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 * **优势**：
   * 免除第三方图床跑路或防盗链风险。
   * 享受同域名 HTTP/3 连接复用（免除了跨域图床 100~200ms 的额外 DNS + TLS 握手）。
-  * **缓存差异**：`src/assets/` 里的图会生成带内容哈希的文件名，命中 `/_astro/*` 的 1 年 immutable；`public/` 下的文件保持原名，其中只有 `public/assets/` 有 1 天规则，`public/images/` 走 Pages 默认值。想要长期强缓存，优先把图放到 `src/assets/` 走哈希。
+  * **缓存差异**：`src/assets/` 里的图会生成带内容哈希的文件名，命中 `/_astro/*` 的 1 年 immutable；`public/` 下的文件保持原名，`public/assets/` 与 `public/images/` 均已配置 1 天缓存（`max-age=86400`）。想要长期强缓存，优先把图放到 `src/assets/` 走哈希。
 
 ---
 
@@ -201,8 +206,8 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 | 场景 | 命令 | 说明 |
 | :--- | :--- | :--- |
 | 写新文章 | `pnpm new "标题"` | 生成 `src/content/blog/标题.md`，frontmatter 已按 schema 填好；可加 `--tags 随笔,学习笔记`、`--desc "一句话简介"`、`--slug my-post`、`--featured`、`--draft` |
-| 发布 | `pnpm ship` | `git add -A` → commit（只改文章时自动写 `post: 更新文章 <时间>`）→ 与远端对齐 → push。`--check` 先本地打包，构建失败就不推；`--dry-run` 只汇报不落地 |
-| 改完老文章 | `pnpm flush` | 清 Cloudflare 边缘缓存（令牌沿用 `~/.cloudflare/api-token`，也可用环境变量 `CLOUDFLARE_API_TOKEN`）。发新文章**不需要**，新 URL 本来就没缓存 |
+| 发布 | `pnpm ship` | `git add -A` → commit（只改文章时自动写 `post: 更新文章 <时间>`）→ 与远端对齐 → push；若本机有 CF Token 则自动等待 25s 后清边缘缓存（可用 `--no-flush` 跳过）。`--check` 先本地打包；`--dry-run` 只汇报不落地 |
+| 清缓存 | `pnpm flush` | 清 Cloudflare 边缘缓存（支持 `--wait <秒>` / `--dry-run`，令牌读 `CLOUDFLARE_API_TOKEN` 或 `~/.cloudflare/api-token`）。边缘 TTL 已拉长至 7~30 天，发布新文章或改老文章后均需清缓存 |
 
 * **分叉保护**：`pnpm ship` 发现本地与 `origin/main` 分叉会直接停下，让你先 `git pull --rebase`，绝不自动 merge 或 force push。
 * **别用 `pnpm purge`**：那是 pnpm 内置命令（`clean` 的别名，会删 `node_modules`），和清缓存无关，清缓存用 `pnpm flush`。
@@ -212,14 +217,16 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
   ```
 
 * **自动发布**：GitHub 收到推送后，Cloudflare Pages 会在 15~30 秒内自动拉取代码并完成构建上线。
-* **推送即校验**：`.github/workflows/ci.yml` 在 **push 到 main** 和 PR 时都会跑 `lint` / `format:check` / `build`（Node 读 `.node-version`，pnpm 12 + `--frozen-lockfile`）。
+* **推送即校验**：`.github/workflows/ci.yml` 在 **push 到 main** 和 PR 时都会跑 `lint` / `format:check` / `check` / `build`（Node 读 `.node-version`，pnpm 12 + `--frozen-lockfile`）。
   * **pnpm 版本必须 ≥10**：`pnpm-workspace.yaml` 里只有 `allowBuilds` 没有 `packages`，pnpm 9 会直接报 `ERROR packages field missing or empty`，整个 job 挂掉。
   * **`src/content/blog/` 不参与 Prettier**：格式化器会重排中文长句，并把代码块里的示例压缩（实测把 `function demo() {` 加空行的写法压成 `function demo() {}`）——那是改内容不是改风格，已在 `.prettierignore` 中排除，正文保持手写原样。
   * **Windows 本地 `pnpm format:check` 会全量报错**：本机 `core.autocrlf=true` 让工作区是 CRLF，而 Prettier 配置要求 LF。这只是本地现象，Linux runner 上是干净的，不要为了"让本地不红"去改仓库。
-* **全球缓存即时刷新**：正常情况下无需操作——
-  * 发布新文章：文章页是新 URL，立即可见；列表页（首页/文章列表）边缘缓存 10 分钟自动滚动，访客浏览器再叠 5 分钟。
-  * 修改已发布文章：需同时考虑两层缓存——**边缘 1 天（`s-maxage`）+ 访客浏览器 1 小时（`max-age`）**。想让所有人立刻看到，先 [Cloudflare 控制台](https://dash.cloudflare.com/) ➡️ `ljx520.me` ➡️ **`Caching`** ➡️ **`Configuration`** ➡️ **`Purge Everything`**；已经缓存过的老访客仍可能在自己那 1 小时窗口内看到旧版，属预期行为。
-  * 实测 Cloudflare 边缘的 `stale-while-revalidate` 对 HTML 不生效，因此不要在 HTML 上使用短 TTL——低流量站点的短 TTL 会让每个访客都触发回源（实测回源 TTFB 约 1~2s）。
+* **全球缓存即时刷新**：
+  * 由于 `s-maxage` 已拉长到 7 天（列表/独立页/RSS）与 30 天（文章页），发布新文章或修改内容上线后**需要清一次 Cloudflare 边缘缓存**：
+    * 本地用 `pnpm ship` 且存在 `~/.cloudflare/api-token`（或环境变量）时，推送后会自动等待 25s 并调用 `flush-cache.mjs` 清缓存（`--no-flush` 可跳过）。
+    * 在 GitHub 仓库 `Settings → Secrets and variables → Actions` 配置 `CLOUDFLARE_API_TOKEN` 后，`.github/workflows/ci.yml` 的 `purge-cache` 任务也会在 `push` 到 `main` 构建完成后等待 15s 自动清缓存。
+    * 访客浏览器缓存窗口（文章 1 小时 / 列表 5 分钟）内已访问过的老访客仍可能看到本地旧缓存，属正常预期。
+  * 实测 Cloudflare 边缘的 `stale-while-revalidate` 对 HTML 不生效，因此通过长 `s-maxage` + 发布自动清缓存彻底避免低流量站点频繁回源（回源 TTFB 约 1~2s）。
   * 浏览器 TTL 的取值逻辑见第四节第 1 条：拉长是为了让回访者跳过大陆 ~840ms 的跨境握手。
 
 ---
@@ -236,9 +243,9 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 | `src/layouts/Layout.astro` | 全站根 HTML 骨架、SEO 结构化数据、内联主题切换脚本 |
 | `src/layouts/PostDetails.astro` | 文章详情页模版、上一篇/下一篇导航、回到顶部、KaTeX 样式按需引入 |
 | `src/components/Comments.astro` | giscus 评论区（原生脚本 + 点击加载 + 主题同步，无 React；不点不拉第三方资源） |
-| `src/components/Search.tsx` | 中文模糊搜索核心组件（Fuse.js） |
+| `src/components/SearchBar.astro` | 原生 TS + Fuse.js 中文模糊搜索核心组件（无 React runtime） |
 | `src/pages/index.astro` | 博客主页布局（精选推荐、最新发布、关于作者） |
-| `.github/workflows/ci.yml` | 推送与 PR 触发：lint、format:check、build（pnpm 12 + `.node-version`） |
+| `.github/workflows/ci.yml` | 推送与 PR 触发：lint、format:check、check、build（及 main push 后按需清缓存） |
 | `.prettierignore` | 白名单式忽略：只检查代码与配置，`src/content/blog/` 正文豁免 |
 | `pnpm-workspace.yaml` | pnpm 10+ 的构建脚本白名单（`allowBuilds`: esbuild / sharp / workerd）；注意它**没有** `packages` 字段，低版本 pnpm 会因此报错 |
 | `scripts/*.mjs` | 三条日常命令的实现：`new-post`（生成文章骨架）/ `publish`（`pnpm ship`）/ `flush-cache`（`pnpm flush`） |
@@ -263,7 +270,7 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
 
 ### 2. 已知限制（有意识保留，不是遗漏）
 
-* **分页缓存误伤**：`/posts/:slug/` 同样会匹配将来的 `/posts/2/`，把它当文章页缓存 1 天。文章超过 10 篇出现第二页时需要处理：改分页路由，或给分页页单独加规则。
+* **分页缓存与路由隔离**：`SITE.postPerPage` 为 `6`，文章列表第 2 页起路由已拆至 `/posts/page/[page]/`（第 1 页仍为 `/posts/`），并在 `_headers` 中配置 `/posts/page/*`，不再与 `/posts/:slug/` 发生单段路径重叠。
 * **KaTeX 字体三份格式**：`dist/_astro` 里同时有 woff2 / woff / ttf，浏览器只会下 woff2，不影响访客，只是部署体积。
 * **导航栏不再自动预取**：`prefetchAll: false` 之后，只有挂了 `data-astro-prefetch` 的元素会预取。导航栏 5 个链接走 `hover`（桌面悬停才拉），手机端点击前不会预取——这是换取"少发 6–8 个预取请求"的代价；文章卡片和上下篇仍是 `viewport`，手机端的秒开感保留。
 * **Bulk Redirects 不在仓库里**：它是账户级配置。Zone 级设置（`_headers`）随仓库走，账户级设置（Bulk Redirects、Pages 构建配置）需要重建时手动重配。
@@ -313,7 +320,6 @@ pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六
   * 两次都是"省一个 RTT、但把文档撑大"相互抵消 → 回退，保留 1 年 immutable 的外链 CSS。
 * **Speculation Rules 预渲染（`experimental.clientPrerender`）**：Astro 4 的 list 规则是 `immediate` eagerness，首页会一次性预渲染多篇文章，占用内存与 CPU。评论区改成点击加载后，原先"预渲染提前拉起 giscus"的风险已消除，但收益（省一次 DOM 解析）依然很薄 → 暂不开，后续可单独 A/B。
 * **Web Analytics 信标（未关）**：`beacon.min.js`（10.2KB）由 Zone 级的 RUM 注入规则下发，API token 改不动规则（`is_paused`），只读 `curl` 也看不到——它是按浏览器导航注入的，必须用真实浏览器（如 Lighthouse）才能观察到。实测它 `type="module"` 延后执行、不阻塞渲染，Lighthouse 仍是 100 分。要关的话在面板 **Web Analytics → 对应站点 → 删除/暂停注入**，代价是失去目前唯一的真实用户数据源（第十节的数据就来自它）。
-* **Web Analytics 信标（未关）**：`beacon.min.js`（10.2KB）由 Zone 级的 RUM 注入规则下发，API token 改不动规则（`is_paused`），只读 `curl` 也看不到——它是按浏览器导航注入的，必须用真实浏览器（如 Lighthouse）才能观察到。实测它 `type="module"` 延后执行、不阻塞渲染，Lighthouse 仍是 100 分。要关的话在面板 **Web Analytics → 对应站点 → 删除/暂停注入**，代价是失去目前唯一的真实用户数据源。
 
 ---
 

@@ -21,7 +21,7 @@ export const SITE: Site = {
   profile: "https://space.bilibili.com/629386398",
   desc: "怎样都行，别不快乐",
   title: "异想天开的出题者",
-  ogImage: "astropaper-og.jpg",
+  ogImage: "og.png",
   lightAndDarkMode: true,
   postPerIndex: 4,
   postPerPage: 6,
@@ -35,7 +35,7 @@ export const SITE: Site = {
 };
 
 export const LOCALE = {
-  lang: "zh", // html lang code. Set this empty and default will be "en"
+  lang: "zh-CN", // html lang code. Set this empty and default will be "en"
   langTag: ["zh-CN"], // BCP 47 Language Tags. Set this empty [] to use the environment default
 } as const;
 
@@ -50,7 +50,7 @@ export const SOCIALS: SocialObjects = [
   {
     name: "Github",
     href: "https://github.com/2060490154",
-    linkTitle: ` ${SITE.title} on Github`,
+    linkTitle: `${SITE.title} 的 GitHub`,
     active: true,
   },
   {
@@ -72,9 +72,9 @@ export const SOCIALS: SocialObjects = [
     active: false,
   },
   {
-    name: "blibli",
+    name: "Bilibili",
     href: "https://space.bilibili.com/629386398",
-    linkTitle: `点个关注 ${SITE.title} on blibli`,
+    linkTitle: `在 Bilibili 关注 ${SITE.title}`,
     active: true,
   },
   {

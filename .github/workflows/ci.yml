@@ -41,5 +41,34 @@ jobs:
       - name: "📝 Checking code format"
         run: pnpm run format:check
 
+      - name: "🩺 Type & Astro check"
+        run: pnpm run check
+
       - name: "🚀 Build the project"
         run: pnpm run build
+
+  purge-cache:
+    name: Purge Cloudflare edge cache
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: "☁️ Checkout repository"
+        uses: actions/checkout@v4
+
+      - name: "🔧 Setup Node.js"
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+
+      - name: "🧹 Purge Cloudflare cache after Pages deploy"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "CLOUDFLARE_API_TOKEN secret not configured; skipping automatic cache purge."
+            exit 0
+          fi
+          node scripts/flush-cache.mjs --wait 15

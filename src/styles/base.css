@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+@view-transition {
+  navigation: auto;
+}
+
 @layer base {
   :root,
   html[data-theme="light"] {
@@ -55,7 +59,8 @@
   tfoot td:first-child {
     padding-left: 0.5714286em;
   }
-  .prose h2#table-of-contents {
+  .prose h2#table-of-contents,
+  .prose h2#目录 {
     @apply mb-2;
   }
   .prose details {
@@ -64,7 +69,8 @@
   .prose summary {
     @apply focus-outline;
   }
-  .prose h2#table-of-contents + p {
+  .prose h2#table-of-contents + p,
+  .prose h2#目录 + p {
     @apply hidden;
   }
 
@@ -103,7 +109,7 @@
   }
 
   pre > code {
-    white-space: pre;
+    white-space: inherit;
   }
 
   /* Apply Dark Theme (if multi-theme specified) */

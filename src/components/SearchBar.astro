@@ -1,0 +1,226 @@
+---
+import { LOCALE } from "@config";
+
+export interface SearchItem {
+  slug: string;
+  title: string;
+  description: string;
+  tags: string[];
+  pubDatetime: string;
+  modDatetime: string | null;
+}
+
+export interface Props {
+  searchList: SearchItem[];
+}
+
+const { searchList } = Astro.props;
+---
+
+<div id="search-root" data-lang-tag={LOCALE.langTag[0] ?? "zh-CN"}>
+  <label class="relative block">
+    <span class="absolute inset-y-0 left-0 flex items-center pl-2 opacity-75">
+      <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path
+          d="M19.023 16.977a35.13 35.13 0 0 1-1.367-1.384c-.372-.378-.596-.653-.596-.653l-2.8-1.337A6.962 6.962 0 0 0 16 9c0-3.859-3.14-7-7-7S2 5.141 2 9s3.14 7 7 7c1.763 0 3.37-.66 4.603-1.739l1.337 2.8s.275.224.653.596c.387.363.896.854 1.384 1.367l1.358 1.392.604.646 2.121-2.121-.646-.604c-.379-.372-.885-.866-1.391-1.36zM9 14c-2.757 0-5-2.243-5-5s2.243-5 5-5 5 2.243 5 5-2.243 5-5 5z"
+        ></path>
+      </svg>
+      <span class="sr-only">搜索</span>
+    </span>
+    <input
+      id="search-input"
+      class="block w-full rounded border border-skin-fill/40 bg-skin-fill py-3 pl-10 pr-3 placeholder:italic focus:border-skin-accent focus:outline-none"
+      placeholder="搜索文章标题、标签或关键词..."
+      type="text"
+      name="search"
+      autocomplete="off"
+    />
+  </label>
+
+  <div id="search-status" class="mt-8 hidden"></div>
+  <ul id="search-results"></ul>
+</div>
+
+<script
+  is:inline
+  id="search-data"
+  type="application/json"
+  set:html={JSON.stringify(searchList)}
+/>
+
+<script>
+  import Fuse from "fuse.js";
+
+  interface SearchItem {
+    slug: string;
+    title: string;
+    description: string;
+    tags: string[];
+    pubDatetime: string;
+    modDatetime: string | null;
+  }
+
+  const root = document.getElementById("search-root");
+  const input = document.getElementById(
+    "search-input"
+  ) as HTMLInputElement | null;
+  const statusEl = document.getElementById("search-status");
+  const listEl = document.getElementById("search-results");
+  const dataEl = document.getElementById("search-data");
+
+  if (root && input && statusEl && listEl && dataEl) {
+    const langTag = root.dataset.langTag || "zh-CN";
+    const searchList: SearchItem[] = JSON.parse(dataEl.textContent || "[]");
+
+    const fuse = new Fuse(searchList, {
+      keys: ["title", "description", "tags"],
+      includeMatches: true,
+      minMatchCharLength: 1,
+      threshold: 0.5,
+    });
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    function createCalendarSvg() {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute(
+        "class",
+        "scale-90 inline-block h-6 w-6 min-w-[1.375rem] fill-skin-base"
+      );
+      svg.setAttribute("aria-hidden", "true");
+
+      const p1 = document.createElementNS(SVG_NS, "path");
+      p1.setAttribute(
+        "d",
+        "M7 11h2v2H7zm0 4h2v2H7zm4-4h2v2h-2zm0 4h2v2h-2zm4-4h2v2h-2zm0 4h2v2h-2z"
+      );
+      const p2 = document.createElementNS(SVG_NS, "path");
+      p2.setAttribute(
+        "d",
+        "M5 22h14c1.103 0 2-.897 2-2V6c0-1.103-.897-2-2-2h-2V2h-2v2H9V2H7v2H5c-1.103 0-2 .897-2 2v14c0 1.103.897 2 2 2zM19 8l.001 12H5V8h14z"
+      );
+      svg.append(p1, p2);
+      return svg;
+    }
+
+    function buildCard(item: SearchItem) {
+      const li = document.createElement("li");
+      li.className = "my-6";
+
+      const link = document.createElement("a");
+      link.href = `/posts/${item.slug}/`;
+      link.setAttribute("data-astro-prefetch", "hover");
+      link.className =
+        "inline-block text-lg font-medium text-skin-accent decoration-dashed underline-offset-4 focus-visible:no-underline focus-visible:underline-offset-0";
+
+      const heading = document.createElement("h2");
+      heading.className =
+        "text-lg font-medium decoration-dashed hover:underline";
+      heading.textContent = item.title;
+      link.appendChild(heading);
+
+      const dtWrap = document.createElement("div");
+      dtWrap.className = "flex items-center space-x-2 opacity-80";
+      dtWrap.appendChild(createCalendarSvg());
+
+      const isUpdated =
+        Boolean(item.modDatetime) &&
+        new Date(item.modDatetime as string) > new Date(item.pubDatetime);
+
+      const labelSpan = document.createElement("span");
+      if (isUpdated) {
+        labelSpan.className = "italic text-sm";
+        labelSpan.textContent = "更新于：";
+      } else {
+        labelSpan.className = "sr-only";
+        labelSpan.textContent = "发布于：";
+      }
+      dtWrap.appendChild(labelSpan);
+
+      const dtValue = new Date(
+        isUpdated ? (item.modDatetime as string) : item.pubDatetime
+      );
+      const dateStr = dtValue.toLocaleDateString(langTag, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+      const timeStr = dtValue.toLocaleTimeString(langTag, {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      const dtSpan = document.createElement("span");
+      dtSpan.className = "italic text-sm";
+
+      const timeEl = document.createElement("time");
+      timeEl.dateTime = dtValue.toISOString();
+      timeEl.textContent = dateStr;
+
+      const sep = document.createElement("span");
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = " | ";
+
+      const srSep = document.createElement("span");
+      srSep.className = "sr-only";
+      srSep.textContent = "\u00a0";
+
+      const clockEl = document.createElement("span");
+      clockEl.className = "text-nowrap";
+      clockEl.textContent = timeStr;
+
+      dtSpan.append(timeEl, sep, srSep, clockEl);
+      dtWrap.appendChild(dtSpan);
+
+      const desc = document.createElement("p");
+      desc.textContent = item.description;
+
+      li.append(link, dtWrap, desc);
+      return li;
+    }
+
+    function render(query: string, syncUrl: boolean) {
+      if (query.length > 0) {
+        const results = fuse.search(query);
+        statusEl!.classList.remove("hidden");
+        statusEl!.textContent = `找到 ${results.length} 条关于 “${query}” 的结果`;
+
+        const fragment = document.createDocumentFragment();
+        for (const { item } of results) {
+          fragment.appendChild(buildCard(item));
+        }
+        listEl!.replaceChildren(fragment);
+
+        if (syncUrl) {
+          const searchParams = new URLSearchParams(window.location.search);
+          searchParams.set("q", query);
+          history.replaceState(
+            history.state,
+            "",
+            `${window.location.pathname}?${searchParams.toString()}`
+          );
+        }
+      } else {
+        statusEl!.classList.add("hidden");
+        statusEl!.textContent = "";
+        listEl!.replaceChildren();
+        if (syncUrl) {
+          history.replaceState(history.state, "", window.location.pathname);
+        }
+      }
+    }
+
+    const initialQuery =
+      new URLSearchParams(window.location.search).get("q") || "";
+    if (initialQuery) {
+      input.value = initialQuery;
+      render(initialQuery, false);
+      input.focus();
+      input.selectionStart = input.selectionEnd = initialQuery.length;
+    }
+
+    input.addEventListener("input", () => {
+      render(input.value, true);
+    });
+  }
+</script>

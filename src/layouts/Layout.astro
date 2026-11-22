@@ -1,7 +1,6 @@
 ---
 import { LOCALE, SITE } from "@config";
 import "@styles/base.css";
-import { ViewTransitions } from "astro:transitions";
 
 const googleSiteVerification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION;
 
@@ -15,6 +14,7 @@ export interface Props {
   pubDatetime?: Date;
   modDatetime?: Date | null;
   scrollSmooth?: boolean;
+  pageType?: "website" | "article" | "profile";
 }
 
 const {
@@ -27,28 +27,76 @@ const {
   pubDatetime,
   modDatetime,
   scrollSmooth = false,
+  pageType,
 } = Astro.props;
 
-const socialImageURL = new URL(
-  ogImage ?? SITE.ogImage ?? "og.png",
-  Astro.url.origin
-).href;
+const siteBase = Astro.site ?? Astro.url.origin;
+const socialImageURL = new URL(ogImage ?? SITE.ogImage ?? "og.png", siteBase)
+  .href;
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  headline: `${title}`,
-  image: `${socialImageURL}`,
-  ...(pubDatetime && { datePublished: pubDatetime.toISOString() }),
-  ...(modDatetime && { dateModified: modDatetime.toISOString() }),
-  author: [
-    {
-      "@type": "Person",
-      name: `${author}`,
-      url: `${profile}`,
-    },
+const speculationWhere = {
+  and: [
+    { href_matches: "/*" },
+    { not: { href_matches: "/rss.xml" } },
+    { not: { href_matches: "/robots.txt" } },
+    { not: { href_matches: "/sitemap*" } },
+    { not: { href_matches: "/*.png" } },
+    { not: { href_matches: "/*.jpg" } },
+    { not: { href_matches: "/*.svg" } },
+    { not: { href_matches: "/assets/*" } },
+    { not: { href_matches: "/_astro/*" } },
   ],
 };
+
+const speculationRules = {
+  prerender: [{ where: speculationWhere, eagerness: "moderate" }],
+  prefetch: [{ where: speculationWhere, eagerness: "moderate" }],
+};
+
+const resolvedType = pageType ?? (pubDatetime ? "article" : "website");
+
+const structuredData =
+  resolvedType === "article"
+    ? {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: `${title}`,
+        image: `${socialImageURL}`,
+        mainEntityOfPage: canonicalURL,
+        ...(pubDatetime && { datePublished: pubDatetime.toISOString() }),
+        ...(modDatetime && { dateModified: modDatetime.toISOString() }),
+        author: [
+          {
+            "@type": "Person",
+            name: `${author}`,
+            url: `${profile}`,
+          },
+        ],
+      }
+    : resolvedType === "profile"
+      ? {
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          name: `${title}`,
+          url: canonicalURL,
+          mainEntity: {
+            "@type": "Person",
+            name: `${author}`,
+            url: `${profile}`,
+          },
+        }
+      : {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: `${title}`,
+          url: canonicalURL,
+          description: `${description}`,
+          author: {
+            "@type": "Person",
+            name: `${author}`,
+            url: `${profile}`,
+          },
+        };
 ---
 
 <html
@@ -68,6 +116,12 @@ const structuredData = {
     <meta name="description" content={description} />
     <meta name="author" content={author} />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE.title}
+      href={new URL("rss.xml", siteBase).href}
+    />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:title" content={title} />
@@ -102,11 +156,13 @@ const structuredData = {
 
     <!-- Google JSON-LD Structured data -->
     <script
+      is:inline
       type="application/ld+json"
       set:html={JSON.stringify(structuredData)}
     />
 
-    <meta name="theme-color" content="" />
+    <meta name="theme-color" content="#f6eee1" />
+    <slot name="head" />
 
     {
       // If PUBLIC_GOOGLE_SITE_VERIFICATION is set in the environment variable,
@@ -120,7 +176,11 @@ const structuredData = {
       )
     }
 
-    <ViewTransitions />
+    <script
+      is:inline
+      type="speculationrules"
+      set:html={JSON.stringify(speculationRules)}
+    />
 
     <script is:inline>
       const primaryColorScheme = ""; // "light" | "dark"
@@ -170,31 +230,35 @@ const structuredData = {
           document
             .querySelector("meta[name='theme-color']")
             ?.setAttribute("content", bgColor);
+        } else {
+          document
+            .querySelector("meta[name='theme-color']")
+            ?.setAttribute(
+              "content",
+              themeValue === "dark" ? "#212737" : "#f6eee1"
+            );
         }
       }
 
       // set early so no page flashes / CSS is made aware
       reflectPreference();
 
-      window.onload = () => {
-        function setThemeFeature() {
-          // set on load so screen readers can get the latest value on the button
-          reflectPreference();
+      function setThemeFeature() {
+        // set on load so screen readers can get the latest value on the button
+        reflectPreference();
 
-          // now this script can find and listen for clicks on the control
-          document
-            .querySelector("#theme-btn")
-            ?.addEventListener("click", () => {
-              themeValue = themeValue === "light" ? "dark" : "light";
-              setPreference();
-            });
-        }
+        // now this script can find and listen for clicks on the control
+        document.querySelector("#theme-btn")?.addEventListener("click", () => {
+          themeValue = themeValue === "light" ? "dark" : "light";
+          setPreference();
+        });
+      }
 
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", setThemeFeature);
+      } else {
         setThemeFeature();
-
-        // Runs on view transitions navigation
-        document.addEventListener("astro:after-swap", setThemeFeature);
-      };
+      }
 
       // sync with system changes
       window

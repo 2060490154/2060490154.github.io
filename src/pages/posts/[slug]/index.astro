@@ -5,23 +5,20 @@ import getSortedPosts from "@utils/getSortedPosts";
 
 export interface Props {
   post: CollectionEntry<"blog">;
+  posts: CollectionEntry<"blog">[];
 }
 
 export async function getStaticPaths() {
-  const posts = await getCollection("blog", ({ data }) => !data.draft);
+  const posts = await getCollection("blog");
+  const sortedPosts = getSortedPosts(posts);
 
-  const postResult = posts.map(post => ({
+  return sortedPosts.map(post => ({
     params: { slug: post.slug },
-    props: { post },
+    props: { post, posts: sortedPosts },
   }));
-
-  return postResult;
 }
 
-const { post } = Astro.props;
-
-const posts = await getCollection("blog");
-const sortedPosts = getSortedPosts(posts);
+const { post, posts } = Astro.props;
 ---
 
-<PostDetails post={post} posts={sortedPosts} />
+<PostDetails post={post} posts={posts} />

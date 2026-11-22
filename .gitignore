@@ -33,3 +33,6 @@ pnpm-debug.log*
 
 # wrangler local state
 .wrangler/
+
+# temporary files
+.tmp/
