@@ -12,7 +12,7 @@ title: "关于我"
 > “怎样都行，别不快乐。”
 
 <div>
-  <img src="/assets/dev.svg" class="sm:w-1/2 mx-auto" alt="coding dev illustration">
+  <img src="/assets/dev.svg" width="866" height="683" loading="lazy" decoding="async" class="sm:w-1/2 mx-auto" alt="coding dev illustration">
 </div>
 
 ### 关于这个博客

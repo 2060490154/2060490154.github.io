@@ -10,6 +10,7 @@
  */
 import { spawnSync } from "node:child_process";
 import process from "node:process";
+import { deployTokyo, canDeployTokyo } from "./deploy-tokyo.mjs";
 import { purgeCache, resolveTokenSync } from "./flush-cache.mjs";
 
 const REMOTE = "origin";
@@ -19,6 +20,7 @@ const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const withCheck = args.includes("--check");
 const skipFlush = args.includes("--no-flush");
+const skipDeploy = args.includes("--no-deploy");
 const customMessage = args
   .filter(arg => !arg.startsWith("--"))
   .join(" ")
@@ -154,7 +156,21 @@ if (pushed.status !== 0) {
 
 say("");
 say(`✓ 已推送到 ${REMOTE}/${BRANCH}`);
-say("  · Cloudflare Pages 会在 15~30 秒内自动构建上线，稍后刷新 https://ljx520.me 验收");
+say("  · Cloudflare Pages 热备会在 15~30 秒内自动构建");
+
+if (!skipDeploy && canDeployTokyo()) {
+  try {
+    deployTokyo({ build: !withCheck });
+  } catch (error) {
+    say(
+      `  · 同步日本 Azure 东京节点失败（${error instanceof Error ? error.message : String(error)}），可稍后手动执行 pnpm deploy:tokyo`
+    );
+  }
+} else if (!skipDeploy) {
+  say(
+    "  · 提示：若已在 GitHub Actions 配置 AZURE_TOKYO_SSH_KEY，东京节点将自动同步部署"
+  );
+}
 
 if (!skipFlush && resolveTokenSync()) {
   try {
@@ -164,10 +180,6 @@ if (!skipFlush && resolveTokenSync()) {
       `  · 自动清缓存失败（${error instanceof Error ? error.message : String(error)}），可稍后手动执行 pnpm flush`
     );
   }
-} else if (!skipFlush) {
-  say(
-    "  · 提示：HTML 边缘缓存已拉长至 7~30 天；若未在 GitHub Actions 配置 CLOUDFLARE_API_TOKEN，请在部署完成后执行 pnpm flush"
-  );
 }
 
 say("");

@@ -14,15 +14,33 @@ const { activeNav } = Astro.props;
   <a id="skip-to-content" href="#main-content">跳转到正文</a>
   <div class="nav-container">
     <div class="top-nav-wrap">
-      <a href="/" class="logo whitespace-nowrap">
+      <a href="/" class="logo whitespace-nowrap" aria-label={SITE.title}>
         {
           LOGO_IMAGE.enable ? (
-            <img
-              src={`/assets/${LOGO_IMAGE.svg ? "logo.svg" : "logo.png"}`}
-              alt={SITE.title}
-              width={LOGO_IMAGE.width}
-              height={LOGO_IMAGE.height}
-            />
+            LOGO_IMAGE.svg ? (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 48 48"
+                width={LOGO_IMAGE.width}
+                height={LOGO_IMAGE.height}
+                class="!h-24 !w-24"
+                style={`width:${LOGO_IMAGE.width}px;height:${LOGO_IMAGE.height}px`}
+                role="img"
+                aria-label={SITE.title}
+              >
+                <path
+                  fill="#1e88e5"
+                  d="M28.465 38.611c.419-1.105.664-2.365.664-3.714 0-4.133-2.211-7.494-4.929-7.494-2.741 0-4.951 3.361-4.951 7.494 0 1.326.221 2.586.641 3.669-9.041.951-15.407 4.731-17.993 6.432 4.355-6.278 8.909-13.638 13.262-22.105 1.083-2.101 2.101-4.178 3.05-6.211.375.243.751.509 1.171.775 1.945 1.215 3.759 1.879 5.084 2.233-.973-.73-2.033-1.613-3.116-2.697-.817-.817-1.547-1.637-2.167-2.433C21.016 10.538 22.608 6.669 24 3c2.32 6.144 5.217 12.842 8.841 19.893 2.343 4.531 4.731 8.754 7.117 12.644-.685-.375-1.437-.73-2.233-1.039-1.371-.53-2.652-.862-3.759-1.06 1.503.751 3.25 1.747 5.084 3.073 1.194.885 2.254 1.769 3.161 2.631l.045.045c1.26 2.056 2.565 3.957 3.846 5.813-2.541-1.681-8.796-5.395-17.637-6.389z"
+                />
+              </svg>
+            ) : (
+              <img
+                src="/assets/logo.png"
+                alt={SITE.title}
+                width={LOGO_IMAGE.width}
+                height={LOGO_IMAGE.height}
+              />
+            )
           ) : (
             SITE.title
           )
@@ -238,9 +256,8 @@ const { activeNav } = Astro.props;
   }
 </style>
 
-<script>
-  function toggleNav() {
-    // Toggle menu
+<script is:inline>
+  (() => {
     const menuBtn = document.querySelector(".hamburger-menu");
     const menuIcon = document.querySelector(".menu-icon");
     const menuItems = document.querySelector("#menu-items");
@@ -255,7 +272,5 @@ const { activeNav } = Astro.props;
       );
       menuItems?.classList.toggle("display-none");
     });
-  }
-
-  toggleNav();
+  })();
 </script>

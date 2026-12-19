@@ -3,7 +3,7 @@ import Layout from "@layouts/Layout.astro";
 import Header from "@components/Header.astro";
 import Footer from "@components/Footer.astro";
 import Tag from "@components/Tag.astro";
-import Datetime from "@components/Datetime";
+import Datetime from "@components/Datetime.astro";
 import type { CollectionEntry } from "astro:content";
 import { slugifyStr } from "@utils/slugify";
 import ShareLinks from "@components/ShareLinks.astro";
@@ -210,38 +210,55 @@ const nextPost =
 
 <script is:inline>
   /** Create a progress indicator
-   *  at the top */
-  function createProgressBar() {
+   *  at the top (GPU transform, avoids scroll layout thrashing) */
+  function setupProgressBar() {
     const progressContainer = document.createElement("div");
     progressContainer.className =
-      "progress-container fixed top-0 z-10 h-1 w-full bg-skin-fill";
+      "progress-container fixed top-0 left-0 z-10 h-1 w-full bg-skin-fill";
 
     const progressBar = document.createElement("div");
-    progressBar.className = "progress-bar h-1 w-0 bg-skin-accent";
+    progressBar.className =
+      "progress-bar h-1 w-full origin-left bg-skin-accent will-change-transform";
     progressBar.id = "myBar";
+    progressBar.style.transform = "scaleX(0)";
 
     progressContainer.appendChild(progressBar);
     document.body.appendChild(progressContainer);
-  }
-  createProgressBar();
 
-  /** Update the progress bar
-   *  when user scrolls */
-  document.addEventListener(
-    "scroll",
-    () => {
-      const myBar = document.getElementById("myBar");
-      if (!myBar) return;
-      const winScroll =
-        document.body.scrollTop || document.documentElement.scrollTop;
-      const height =
+    let maxScroll =
+      document.documentElement.scrollHeight -
+      document.documentElement.clientHeight;
+    let ticking = false;
+
+    const refreshHeight = () => {
+      maxScroll =
         document.documentElement.scrollHeight -
         document.documentElement.clientHeight;
-      const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
-      myBar.style.width = scrolled + "%";
-    },
-    { passive: true }
-  );
+    };
+
+    const updateProgress = () => {
+      ticking = false;
+      const winScroll =
+        document.body.scrollTop || document.documentElement.scrollTop;
+      const ratio =
+        maxScroll > 0 ? Math.min(1, Math.max(0, winScroll / maxScroll)) : 0;
+      progressBar.style.transform = `scaleX(${ratio})`;
+    };
+
+    window.addEventListener("resize", refreshHeight, { passive: true });
+    window.addEventListener("load", refreshHeight, { once: true });
+    document.addEventListener(
+      "scroll",
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateProgress);
+        }
+      },
+      { passive: true }
+    );
+  }
+  setupProgressBar();
 
   /** Attaches links to headings inside the article body,
    *  allowing sharing of sections easily */

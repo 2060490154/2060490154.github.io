@@ -47,6 +47,48 @@ jobs:
       - name: "🚀 Build the project"
         run: pnpm run build
 
+      - name: "📦 Upload built site artifact"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+
+  deploy-tokyo:
+    name: Deploy to Azure Tokyo (Caddy)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: "📥 Download built site artifact"
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: "🚀 Sync dist/ to Azure Tokyo & reload Caddy"
+        env:
+          AZURE_TOKYO_SSH_KEY: ${{ secrets.AZURE_TOKYO_SSH_KEY }}
+          AZURE_TOKYO_HOST: ${{ secrets.AZURE_TOKYO_HOST || '20.46.124.41' }}
+          AZURE_TOKYO_USER: ${{ secrets.AZURE_TOKYO_USER || 'azureuser' }}
+        run: |
+          if [ -z "$AZURE_TOKYO_SSH_KEY" ]; then
+            echo "AZURE_TOKYO_SSH_KEY secret not configured; skipping Azure Tokyo deploy."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$AZURE_TOKYO_SSH_KEY" > ~/.ssh/id_tokyo
+          chmod 600 ~/.ssh/id_tokyo
+          rsync -az --delete --checksum \
+            -e "ssh -i ~/.ssh/id_tokyo -o StrictHostKeyChecking=accept-new" \
+            dist/ "${AZURE_TOKYO_USER}@${AZURE_TOKYO_HOST}:/srv/blog/"
+          ssh -i ~/.ssh/id_tokyo -o StrictHostKeyChecking=accept-new \
+            "${AZURE_TOKYO_USER}@${AZURE_TOKYO_HOST}" \
+            "sudo systemctl reload caddy"
+
   purge-cache:
     name: Purge Cloudflare edge cache
     needs: build

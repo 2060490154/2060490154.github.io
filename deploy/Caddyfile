@@ -1,0 +1,88 @@
+{
+	# Strictly pin Caddy to the secondary private IP (pip-tokyo-blog)
+	# so 10.10.1.4 (VLESS-Reality proxy) is never touched.
+	default_bind 10.10.1.5
+}
+
+http://20.46.176.27 {
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		respond 404
+	}
+}
+
+www.ljx520.me {
+	redir https://ljx520.me{uri} 301
+}
+
+ljx520.me {
+	root * /srv/blog
+	encode zstd gzip
+
+	# Block internal deploy/config files from public access
+	@internal path /_headers /_caddy_early_hints.conf
+	respond @internal 404
+
+	# Global security headers (aligned with public/_headers)
+	header {
+		-Server
+		Strict-Transport-Security "max-age=15552000"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	}
+
+	# Immutable hashed build assets
+	@immutable path /_astro/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	# Static unhashed assets & OG images
+	@static_1d path /assets/* /images/* /favicon.svg /astropaper-og.jpg /og.png /posts/*.png
+	header @static_1d Cache-Control "public, max-age=86400"
+
+	# Home & listing pages
+	@listings path / /posts/ /posts/page/* /tags/* /archives/
+	header @listings Cache-Control "public, max-age=300, stale-while-revalidate=86400"
+
+	# Article detail pages (exclude /posts/, /posts/page/*, and OG *.png)
+	@articles {
+		path /posts/*
+		not path /posts/ /posts/page/* /posts/*.png
+	}
+	header @articles Cache-Control "public, max-age=3600, stale-while-revalidate=604800"
+
+	# Standalone pages
+	@standalone path /about/ /search/
+	header @standalone Cache-Control "public, max-age=3600, stale-while-revalidate=86400"
+
+	# Feeds & metadata
+	@rss path /rss.xml
+	header @rss Cache-Control "public, max-age=600, stale-while-revalidate=86400"
+
+	@meta path /robots.txt /sitemap*
+	header @meta Cache-Control "public, max-age=60, stale-while-revalidate=86400"
+
+	# Early Hints / Preload Link header for all HTML pages (auto-generated on build)
+	@html_pages {
+		not path /_astro/* /assets/* /images/* /posts/*.png /favicon.svg /astropaper-og.jpg /og.png /rss.xml /robots.txt /sitemap*
+	}
+	import /srv/blog/_caddy_early_hints.conf
+
+	file_server {
+		precompressed zstd br gzip
+	}
+
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		handle @404 {
+			rewrite * /404.html
+			file_server {
+		precompressed zstd br gzip
+	}
+		}
+	}
+}

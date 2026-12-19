@@ -11,6 +11,7 @@
     "check": "astro check",
     "new": "node scripts/new-post.mjs",
     "ship": "node scripts/publish.mjs",
+    "deploy:tokyo": "node scripts/deploy-tokyo.mjs",
     "flush": "node scripts/flush-cache.mjs",
     "format:check": "prettier --check . --plugin=prettier-plugin-astro",
     "format": "prettier --write . --plugin=prettier-plugin-astro",

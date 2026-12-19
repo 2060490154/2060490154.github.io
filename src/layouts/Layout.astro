@@ -50,7 +50,7 @@ const speculationWhere = {
 
 const speculationRules = {
   prerender: [{ where: speculationWhere, eagerness: "moderate" }],
-  prefetch: [{ where: speculationWhere, eagerness: "moderate" }],
+  prefetch: [{ where: speculationWhere, eagerness: "conservative" }],
 };
 
 const resolvedType = pageType ?? (pubDatetime ? "article" : "website");

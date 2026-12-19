@@ -361,4 +361,28 @@ pnpm check         # TypeScript & Astro 模板诊断（astro check）
 > ```
 > 数据集：`rumWebVitalsEventsAdaptiveGroups`（LCP/FCP/TTFB/INP/CLS）、`rumPerformanceEventsAdaptiveGroups`（DNS/TCP/TLS 分段）。
 
+---
+
+## 十一、 2026-12-19 架构升级（日本 Azure 东京直连 + 前端 5 项精细化修复）
+
+### 1. 托管架构升级（Cloudflare 灰云 → 日本 Azure 东京独立 IP）
+* **动机**：实测中国大陆（北京华为云直连）访问 Cloudflare 免费版常绕行 `AMS` / `LAX`（去 DNS 后 TTFB `1,394–1,768 ms`），而直连日本 Azure 东京（`japaneast`，Microsoft Global Network）TCP 握手稳定在 **`120–124 ms`**、HTTP TTFB **`244 ms`**（提速 5 倍以上），且彻底消灭低流量节点的边缘冷回源 `MISS`。
+* **隔离部署**：在 `vm-tokyo-proxy`（`Azure for Students`，每月含 100 GB 免费出站流量）的 `nic-tokyo-proxy` 上新增辅助公网 IP **`20.46.176.27`**（`pip-tokyo-blog`，私网 `10.10.1.5/32`，保留 `10.10.1.4` 为主出站 IP）：
+  * `10.10.1.4:443`（`20.46.124.41`）：`sing-box` 独占，与博客完全物理隔离；
+  * `10.10.1.5:80/443 (TCP+UDP)`（`20.46.176.27`）：**Caddy v2.11.9** 独占（配置文件见 [`deploy/Caddyfile`](./deploy/Caddyfile)），开启 HTTP/3、自动 HTTPS、Brotli-11 静态预压缩直发（`precompressed zstd br gzip`）、完整安全头/缓存头、`www → apex` 301 与自动导入的 `Link` 预加载头。
+* **发布与热备**：
+  * 本地：`pnpm deploy:tokyo`（已集成进 `pnpm ship`）自动构建并同步 `dist/` 到 `/srv/blog` 且平滑 reload Caddy；
+  * CI：[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 新增 `deploy-tokyo` 任务（配置 `AZURE_TOKYO_SSH_KEY` Secret 后推送 `main` 即自动同步）；
+  * 热备：保留 Cloudflare Pages 自动构建；若东京机异常，在 Cloudflare DNS 切回小黄云指向 `2060490154-github-io.pages.dev` 即可 1 分钟无损回滚。
+* **大陆可用性探针**：在北京华为云（`1.92.92.183`）部署 `/usr/local/bin/blog-health-probe.sh`（每 10 分钟记录直连 DNS/TCP/TLS/TTFB 到 `/var/log/blog-probe.log`）。
+
+### 2. 前端与构建层 5 项精细化修复
+| 项 | 变更 | 效果 |
+| :--- | :--- | :--- |
+| 内联超小首屏资产 | [Header.astro](./src/components/Header.astro) 内联精简 `logo.svg` 与汉堡菜单 `<script is:inline>` | 全站每页首屏 **−2 个 HTTP 请求**（消除 `235 B` / `522 B` 响应头大于正文的请求与 1 天缓存 304） |
+| Early Hints / Preload 自动生效 | [astro.config.ts](./astro.config.ts) 新增 `earlyHintsIntegration()` | 自动扫描带 hash 的主 CSS 写入 `dist/_headers` 与 `dist/_caddy_early_hints.conf`，同时生成 **Brotli-11** 预压缩 `.br` 伴生文件 |
+| 精准清缓存 + 预热 | [scripts/flush-cache.mjs](./scripts/flush-cache.mjs) 默认按 URL 精准清除（支持 `--all` / `--warm-only`） | 保留 `/_astro/*` 不可变缓存不被误清，并在发布后并发预热关键页面 |
+| Speculation Rules 去重 | [Layout.astro](./src/layouts/Layout.astro) `prefetch` 降级为 `conservative` | 消除与同条件 `prerender (moderate)` 的冗余调度 |
+| 工程与渲染细节 | `Card`/`Datetime` 改为纯 `.astro` 组件并移除 `@astrojs/react`；`about.md` 补齐 `width`/`height`/`loading="lazy"`；文章阅读进度条改为 `transform: scaleX()` + `requestAnimationFrame` | 消除 `dist/_astro/client.*.js` 140 KB 死产物、消除滚动回流与图片 CLS |
+
 
