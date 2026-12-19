@@ -21,6 +21,15 @@ ljx520.me {
 	root * /srv/blog
 	encode zstd gzip
 
+	log {
+		output file /var/log/caddy/blog-access.log {
+			roll_size 10MiB
+			roll_keep 5
+			roll_keep_for 336h
+		}
+		format json
+	}
+
 	# Block internal deploy/config files from public access
 	@internal path /_headers /_caddy_early_hints.conf
 	respond @internal 404
@@ -41,7 +50,7 @@ ljx520.me {
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
 
 	# Static unhashed assets & OG images
-	@static_1d path /assets/* /images/* /favicon.svg /astropaper-og.jpg /og.png /posts/*.png
+	@static_1d path /assets/* /images/* /favicon.svg /apple-touch-icon.png /astropaper-og.jpg /og.png /posts/*.png
 	header @static_1d Cache-Control "public, max-age=86400"
 
 	# Home & listing pages
@@ -68,7 +77,7 @@ ljx520.me {
 
 	# Early Hints / Preload Link header for all HTML pages (auto-generated on build)
 	@html_pages {
-		not path /_astro/* /assets/* /images/* /posts/*.png /favicon.svg /astropaper-og.jpg /og.png /rss.xml /robots.txt /sitemap*
+		not path /_astro/* /assets/* /images/* /posts/*.png /favicon.svg /apple-touch-icon.png /astropaper-og.jpg /og.png /rss.xml /robots.txt /sitemap*
 	}
 	import /srv/blog/_caddy_early_hints.conf
 

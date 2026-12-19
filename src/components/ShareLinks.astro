@@ -6,16 +6,6 @@ const URL = Astro.url;
 
 const shareLinks = [
   {
-    name: "WhatsApp",
-    href: "https://wa.me/?text=",
-    linkTitle: "通过 WhatsApp 分享本文",
-  },
-  {
-    name: "Facebook",
-    href: "https://www.facebook.com/sharer.php?u=",
-    linkTitle: "分享到 Facebook",
-  },
-  {
     name: "X",
     href: "https://x.com/intent/post?url=",
     linkTitle: "分享到 X",
@@ -26,11 +16,6 @@ const shareLinks = [
     linkTitle: "通过 Telegram 分享本文",
   },
   {
-    name: "Pinterest",
-    href: "https://pinterest.com/pin/create/button/?url=",
-    linkTitle: "分享到 Pinterest",
-  },
-  {
     name: "Mail",
     href: "mailto:?subject=分享文章&body=",
     linkTitle: "通过邮件分享本文",
@@ -38,13 +23,35 @@ const shareLinks = [
 ] as const;
 ---
 
-<div class={`social-icons`}>
+<div class="social-icons">
   <span class="italic">分享本文：</span>
-  <div class="text-center">
+  <div class="flex flex-wrap items-center justify-center gap-1">
+    <button
+      id="copy-link-btn"
+      type="button"
+      class="link-button focus-outline inline-flex items-center gap-1 rounded px-2 py-1 text-sm hover:text-skin-accent"
+      title="复制本文链接"
+      aria-label="复制本文链接"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="icon icon-tabler icons-tabler-outline"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+        <path d="M9 15l6 -6"></path>
+        <path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"></path>
+        <path
+          d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"
+        ></path>
+      </svg>
+      <span id="copy-link-label">复制链接</span>
+    </button>
     {
       shareLinks.map(social => (
         <LinkButton
-          href={`${social.href + URL}`}
+          href={`${social.href + encodeURIComponent(URL.href)}`}
           className="link-button"
           title={social.linkTitle}
         >
@@ -56,11 +63,36 @@ const shareLinks = [
   </div>
 </div>
 
+<script is:inline>
+  (() => {
+    const btn = document.getElementById("copy-link-btn");
+    const label = document.getElementById("copy-link-label");
+    if (!btn || !label) return;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        label.textContent = "已复制";
+        setTimeout(() => {
+          label.textContent = "复制链接";
+        }, 1500);
+      } catch {
+        label.textContent = "复制失败";
+        setTimeout(() => {
+          label.textContent = "复制链接";
+        }, 1500);
+      }
+    });
+  })();
+</script>
+
 <style>
   .social-icons {
     @apply flex flex-col flex-wrap items-center justify-center gap-1 sm:items-start;
   }
   .link-button {
     @apply scale-90 p-2 hover:rotate-6 sm:p-1;
+  }
+  #copy-link-btn {
+    @apply hover:rotate-0;
   }
 </style>

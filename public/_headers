@@ -20,6 +20,9 @@
 /favicon.svg
   Cache-Control: public, max-age=86400
 
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+
 /astropaper-og.jpg
   Cache-Control: public, max-age=86400
 
