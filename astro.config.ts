@@ -88,20 +88,21 @@ function earlyHintsIntegration(): AstroIntegration {
     hooks: {
       "astro:build:done": async ({ dir, logger }) => {
         const distDir = fileURLToPath(dir);
-        const astroDir = path.join(distDir, "_astro");
-        let files: string[];
-        try {
-          files = await readdir(astroDir);
-        } catch {
-          return;
-        }
 
-        const mainCssFiles = files
-          .filter(
-            name =>
-              name.endsWith(".css") && !name.toLowerCase().includes("katex")
+        // Preload only the global CSS that the home page actually renders.
+        // Page-specific CSS (typography, KaTeX, callouts) must stay on-demand.
+        const indexHtml = await readFile(
+          path.join(distDir, "index.html"),
+          "utf8"
+        );
+        const mainCssFiles = Array.from(
+          new Set(
+            Array.from(
+              indexHtml.matchAll(/\/_astro\/([^"' )]+\.css)/g),
+              match => match[1]
+            )
           )
-          .sort();
+        ).sort();
 
         if (mainCssFiles.length === 0) return;
 

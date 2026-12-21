@@ -88,10 +88,11 @@ ljx520.me {
 	handle_errors {
 		@404 expression {err.status_code} == 404
 		handle @404 {
+			header Cache-Control "no-store"
 			rewrite * /404.html
 			file_server {
-		precompressed zstd br gzip
-	}
+				precompressed zstd br gzip
+			}
 		}
 	}
 }

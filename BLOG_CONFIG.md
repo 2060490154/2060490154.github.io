@@ -147,7 +147,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
     Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   ```
 * **注意**：`s-maxage` 控制边缘缓存时长，`max-age` 控制浏览器缓存时长（浏览器会忽略 `s-maxage`）。新增页面类型时要在这里显式加规则；**`/*` 只用来下发与缓存无关的响应头**（就是上面那块 HSTS / CSP），一旦 `/*` 里带了 `Cache-Control`，就会与所有具体规则叠加，TTL 变得不可预测。
-* **注意**：`/posts/*.png` 是构建期由 Satori 生成的 OG 分享图（`src/pages/posts/[slug]/index.png.ts`），并非仓库内静态文件。
+* **注意**：`/posts/*.png` 是构建期由 Satori 生成的 OG 分享图（`src/pages/posts/[slug].png.ts`），并非仓库内静态文件。
 * **收益**：带有哈希值的 CSS / JS 静态资源被访客浏览器永久存入磁盘，二次跳转时静态资源 0ms 秒读；HTML 在浏览器 TTL 窗口内直接命中本地缓存（文章 1 小时 / 列表 5 分钟），过期后由边缘节点重新下发。
 
 ### 3. 高级传输协议（Cloudflare 边缘开关）
@@ -424,3 +424,14 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 | 精准清缓存 + 预热 | [scripts/flush-cache.mjs](./scripts/flush-cache.mjs) 默认按 URL 精准清除（支持 `--all` / `--warm-only`） | 保留 `/_astro/*` 不可变缓存不被误清，并在发布后并发预热关键页面 |
 | Speculation Rules 去重 | [Layout.astro](./src/layouts/Layout.astro) `prefetch` 降级为 `conservative` | 消除与同条件 `prerender (moderate)` 的冗余调度 |
 | 工程与渲染细节 | `Card`/`Datetime` 改为纯 `.astro` 组件并移除 `@astrojs/react`；`about.md` 补齐 `width`/`height`/`loading="lazy"`；文章阅读进度条改为 `transform: scaleX()` + `requestAnimationFrame` | 消除 `dist/_astro/client.*.js` 140 KB 死产物、消除滚动回流与图片 CLS |
+
+---
+
+## 十二、 2026-12-22 升级后收尾
+
+| 项 | 变更 | 效果 |
+| :--- | :--- | :--- |
+| 排版与 Callout 样式按需加载 | `.prose` 规则拆至 `src/styles/prose.css`，仅文章页/关于页引入；`rehype-callouts` 主题 CSS 通过 `?url` 仅在正文含 `> [!type]` 时插入；`earlyHintsIntegration` 改为只预加载首页实际引用的全局 CSS | 全站首屏阻塞 CSS 8.3 KB → **5.8 KB Brotli**；文章/关于页额外按需加载约 0.9 KB 样式；当前无 Callout 文章时 5 KB Callout 主题不再随任意页面下载 |
+| OG 图路由与缓存 | OG 端点改为 `src/pages/posts/[slug].png.ts`，恢复扁平 `/posts/<slug>.png`，与 `PostDetails.astro` 生成地址及 `_headers`/`Caddyfile` 的 `/posts/*.png` 规则一致 | 修复 Astro 7 下 OG 图全部 404 的回归；OG 图恢复 1 天浏览器缓存（Cloudflare 边缘 1 年） |
+| 错误响应缓存 | Caddy `handle_errors` 的 404 响应加 `Cache-Control: no-store` | 不存在的文章地址不再继承文章页 1 小时缓存 |
+| 减少无谓 DNS | 移除文章页常驻的 `<link rel="dns-prefetch" href="https://giscus.app">` | 未点评论时不提前解析第三方域名，点击加载评论仍正常 |
