@@ -93,7 +93,7 @@ Documentation can be read in two formats\_ _markdown_ & _blog post_.
 **Component Framework** - [ReactJS](https://reactjs.org/)  
 **Styling** - [TailwindCSS](https://tailwindcss.com/)  
 **UI/UX** - [Figma Design File](https://www.figma.com/community/file/1356898632249991861)  
-**Fuzzy Search** - [FuseJS](https://fusejs.io/)  
+**Native Search** - zero-dependency TypeScript multi-keyword search  
 **Icons** - [Boxicons](https://boxicons.com/) | [Tablers](https://tabler-icons.io/)  
 **Code Formatting** - [Prettier](https://prettier.io/)  
 **Deployment** - [Cloudflare Pages](https://pages.cloudflare.com/)  

@@ -46,8 +46,6 @@ const { searchList } = Astro.props;
   set:html={JSON.stringify(searchList)}
 />
 <script>
-  import Fuse from "fuse.js";
-
   interface SearchItem {
     id: string;
     title: string;
@@ -69,12 +67,33 @@ const { searchList } = Astro.props;
     const langTag = root.dataset.langTag || "zh-CN";
     const searchList: SearchItem[] = JSON.parse(dataEl.textContent || "[]");
 
-    const fuse = new Fuse(searchList, {
-      keys: ["title", "description", "tags"],
-      includeMatches: true,
-      minMatchCharLength: 1,
-      threshold: 0.5,
-    });
+    const normalize = (value: string) =>
+      value.toLocaleLowerCase(langTag).normalize("NFKC");
+
+    const searchIndex = searchList.map(item => ({
+      item,
+      title: normalize(item.title),
+      text: normalize(
+        [item.title, item.description, item.tags.join(" ")].join("\n")
+      ),
+    }));
+
+    function search(query: string) {
+      const tokens = normalize(query).trim().split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) return [];
+
+      return searchIndex
+        .flatMap(entry => {
+          if (!tokens.every(token => entry.text.includes(token))) return [];
+          const titleHit = tokens.every(token => entry.title.includes(token));
+          const phraseHit = entry.text.includes(tokens.join(" "));
+          return [
+            { item: entry.item, score: titleHit ? 0 : phraseHit ? 1 : 2 },
+          ];
+        })
+        .sort((a, b) => a.score - b.score)
+        .map(({ item }) => ({ item }));
+    }
 
     const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -177,8 +196,8 @@ const { searchList } = Astro.props;
     }
 
     function render(query: string, syncUrl: boolean) {
-      if (query.length > 0) {
-        const results = fuse.search(query);
+      if (query.trim().length > 0) {
+        const results = search(query);
         statusEl!.classList.remove("hidden");
         statusEl!.textContent = `找到 ${results.length} 条关于 “${query}” 的结果`;
 
