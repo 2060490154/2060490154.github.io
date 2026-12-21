@@ -279,9 +279,10 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 | `PERF-RESEARCH.md` | 性能调研报告：方案矩阵、A/B 数据、真实用户 RUM 数据与决策依据 |
 | `public/_headers` | 全部响应头：缓存策略（哈希资源 1 年 immutable、非哈希 `/assets/*` 1 天、HTML 按类型分 TTL）+ 安全头（HSTS / CSP / X-Frame-Options / Permissions-Policy） |
 | `src/styles/base.css` | Tailwind CSS v4 入口、主题颜色 token、原生跨平台系统字体栈与全局基础样式 |
+| `src/styles/prose.css` | 文章/关于页按需加载的 `.prose` 排版样式（Tailwind Typography），首页与列表页不下载 |
 | `src/content.config.ts` | Content Layer 集合定义与 frontmatter schema（`glob()` loader） |
 | `src/layouts/Layout.astro` | 全站根 HTML 骨架、SEO 结构化数据、内联主题切换脚本 |
-| `src/layouts/PostDetails.astro` | 文章详情页模版、上一篇/下一篇导航、回到顶部、KaTeX 样式按需引入 |
+| `src/layouts/PostDetails.astro` | 文章详情页模版、上一篇/下一篇导航、回到顶部、KaTeX/Callout/排版样式按需引入 |
 | `src/components/Comments.astro` | giscus 评论区（原生脚本 + 点击加载 + 主题同步，无 React；不点不拉第三方资源） |
 | `src/components/SearchBar.astro` | 原生 TS 多关键词搜索核心组件（无 React runtime、无第三方搜索库） |
 | `src/pages/index.astro` | 博客主页布局（精选推荐、最新发布、关于作者） |
@@ -431,8 +432,15 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 
 | 项 | 变更 | 效果 |
 | :--- | :--- | :--- |
-| 排版与 Callout 样式按需加载 | `.prose` 规则拆至 `src/styles/prose.css`，仅文章页/关于页引入；`rehype-callouts` 主题 CSS 通过 `?url` 仅在正文含 `> [!type]` 时插入；`earlyHintsIntegration` 改为只预加载首页实际引用的全局 CSS | 全站首屏阻塞 CSS 8.3 KB → **5.8 KB Brotli**；文章/关于页额外按需加载约 0.9 KB 样式；当前无 Callout 文章时 5 KB Callout 主题不再随任意页面下载 |
+| 排版与 Callout 样式按需加载 | `.prose` 规则拆至 `src/styles/prose.css`，仅文章页/关于页引入；`rehype-callouts` 主题 CSS 通过 `?url` 仅在正文含 `> [!type]` 时插入；`earlyHintsIntegration` 改为只预加载首页实际引用的全局 CSS | 全站首屏阻塞 CSS 8.3 KB → **5.8 KB Brotli**（升级前线上 6.3 KB）；文章/关于页额外按需加载约 0.9 KB 样式；当前无 Callout 文章时 5 KB Callout 主题不再随任意页面下载 |
 | OG 图路由与缓存 | OG 端点改为 `src/pages/posts/[slug].png.ts`，恢复扁平 `/posts/<slug>.png`，与 `PostDetails.astro` 生成地址及 `_headers`/`Caddyfile` 的 `/posts/*.png` 规则一致 | 修复 Astro 7 下 OG 图全部 404 的回归；OG 图恢复 1 天浏览器缓存（Cloudflare 边缘 1 年） |
 | 错误响应缓存 | Caddy `handle_errors` 的 404 响应加 `Cache-Control: no-store` | 不存在的文章地址不再继承文章页 1 小时缓存 |
 | 减少无谓 DNS | 移除文章页常驻的 `<link rel="dns-prefetch" href="https://giscus.app">` | 未点评论时不提前解析第三方域名，点击加载评论仍正常 |
 | 搜索页去 Fuse.js | `src/components/SearchBar.astro` 改为原生 TypeScript 归一化子串/多关键词匹配，移除 `fuse.js` 依赖 | 搜索页移除 29.4 KB JS（9.15 KB Brotli），HTML 内联脚本增加约 0.7 KB Brotli，净省约 **8.4 KB Brotli** |
+| HTTP/3 全链路确认 | Azure NSG `Allow-Blog-HTTP3` 放行 UDP 443 到 `10.10.1.5`；UFW `443/udp` 放行；Caddy 监听 `10.10.1.5:443/udp`；从北京华为云以 QUIC + ALPN `h3` 实测握手 | 3/3 成功，握手约 **131–141ms**；HTTP/3 可用（此前本地测试环境 UDP 不通属误判） |
+
+### 部署与排障提醒
+
+* **CI 的 `deploy-tokyo` 跳过不会报错**：`.github/workflows/ci.yml` 在 `AZURE_TOKYO_SSH_KEY` 未配置（或目标主机 Secret 不对）时会打印跳过并 `exit 0`，任务仍显示 success。推送后建议用 `curl -I https://ljx520.me/` 看 `last-modified` / `link` 中的 CSS 文件名，或直接执行 `pnpm deploy:tokyo --no-build` 兜底。
+* **HTTP/3 排障顺序**：`ss -lntup | grep :443` 看 Caddy UDP 监听 → `sudo nft list chain ip filter ufw-user-input | grep 'udp dport 443'` 看 UFW 计数 → Azure NSG 看 `Allow-Blog-HTTP3`（UDP 443 → `10.10.1.5`）→ 从国内节点用支持 HTTP/3 的 curl 或 QUIC 客户端验证。
+* **当前已达成**：页面层可免费优化的项目（CSS 拆分、评论/公式/Callout 按需加载、搜索去 Fuse、OG 路由修复、404 no-store、HTTP/3 确认）均已落地；剩余仅 `dev.svg` 等低收益项与付费/备案线路方案。

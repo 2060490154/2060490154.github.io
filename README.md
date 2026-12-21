@@ -21,7 +21,7 @@ This theme is self-documented \_ which means articles/posts in this theme can al
 - [x] responsive (mobile ~ desktops)
 - [x] SEO-friendly
 - [x] light & dark mode
-- [x] fuzzy search
+- [x] native multi-keyword search
 - [x] draft posts & pagination
 - [x] sitemap & rss feed
 - [x] followed best practices
@@ -90,13 +90,13 @@ Documentation can be read in two formats\_ _markdown_ & _blog post_.
 
 **Main Framework** - [Astro](https://astro.build/)  
 **Type Checking** - [TypeScript](https://www.typescriptlang.org/)  
-**Component Framework** - [ReactJS](https://reactjs.org/)  
+**Client Runtime** - Astro static output + native TypeScript (no React runtime)  
 **Styling** - [TailwindCSS](https://tailwindcss.com/)  
 **UI/UX** - [Figma Design File](https://www.figma.com/community/file/1356898632249991861)  
 **Native Search** - zero-dependency TypeScript multi-keyword search  
 **Icons** - [Boxicons](https://boxicons.com/) | [Tablers](https://tabler-icons.io/)  
 **Code Formatting** - [Prettier](https://prettier.io/)  
-**Deployment** - [Cloudflare Pages](https://pages.cloudflare.com/)  
+**Deployment** - Azure Tokyo Caddy origin + [Cloudflare Pages](https://pages.cloudflare.com/) fallback  
 **Illustration in About Page** - [https://freesvgillustration.com](https://freesvgillustration.com/)  
 **Linting** - [ESLint](https://eslint.org)
 

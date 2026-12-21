@@ -1,6 +1,8 @@
 # 访客加载速度调研报告
 
 > 调研日期：2026-10-27 ｜ 站点：<https://ljx520.me/> ｜ 结论基于**仓库代码审查 + 线上实测**（Lighthouse / curl / DNS 探测）。
+>
+> **2026-12-22 补充**：站点已从 Cloudflare 边缘改为日本 Azure 东京直连（Caddy），本文的 Cloudflare 架构结论为历史记录，最新现状见文末**第十节**。
 
 ---
 
@@ -332,3 +334,32 @@ TTFB 拆分（7 天）：
 - [可备案域名后缀说明](https://www.pady.com.cn/record/262710.html)
 - [境外注册域名的备案要求](https://www.pady.com.cn/record/262711.html)
 - [FaaS-in-China：CF/Vercel/Netlify 大陆访问优化实践](https://github.com/1143520/enhanced-FaaS-in-China)
+
+---
+
+## 十、2026-12-22 现状补充（Azure 东京直连后）
+
+### 1. 架构与网络
+
+* 正式入口：`https://ljx520.me/` → `20.46.176.27`（日本 Azure 东京，`vm-tokyo-proxy` 的辅助公网 IP，私网 `10.10.1.5`）→ Caddy v2.11.9 静态直出 `/srv/blog`。
+* 已确认 UFW 与 Azure NSG 均放行 UDP 443（`Allow-Blog-HTTP3`，目标 `10.10.1.5`，来源 `*`），Caddy 监听 `10.10.1.5:443/udp`。
+* 北京华为云实测 QUIC（ALPN `h3`）握手 3/3 成功，耗时约 **131–141ms**；此前测试环境 UDP 超时属于本地网络限制，不是服务器问题。
+* 服务器内核已启用 BBR + fq、TCP Fast Open；TLS 1.3 与 Session Resumption 正常；Caddy/Go 不支持 TLS 0-RTT，暂不为这一点更换 Nginx。
+
+### 2. 页面层落地结果
+
+| 项 | 结果（Brotli 后） |
+| :--- | :--- |
+| 全站首屏阻塞 CSS | 8.3 KB（升级后未拆）→ **5.8 KB**（升级前旧版 6.3 KB）；仅首页实际引用的全局 CSS 进入 Early Hints |
+| 文章/关于页排版样式 | 额外按需加载 `prose.css` 约 **0.9 KB** |
+| Callout 主题样式 | 约 **0.8 KB**，仅正文包含 `> [!type]` 的文章加载；当前无文章加载 |
+| 搜索页 | 移除 29.4 KB JS（9.15 KB Brotli）Fuse.js，改为原生多关键词检索；HTML 内联增加约 0.7 KB，净省约 **8.4 KB** |
+| OG 图 | 恢复 `/posts/<slug>.png` 扁平路径，200 且 `max-age=86400`；不存在的路径 404 且 `no-store` |
+| 评论区 | 点击加载，未点击时无第三方资源；已移除常驻 `dns-prefetch` |
+
+### 3. 剩余边界
+
+1. `dev.svg`（关于页懒加载，Brotli 后 5.5 KB）转位图收益有限，保留。
+2. Lighthouse CI 回归门槛属于防退化维护项，可按需再加。
+3. 想进一步缩短大陆到东京的往返延迟，只能换优化线路 VPS / GeoDNS 或备案 + 国内 CDN，属于付费/备案路线，当前 LCP 已达标，暂不做。
+4. CI 的 `deploy-tokyo` 在 `AZURE_TOKYO_SSH_KEY` 未配置时会静默跳过，发版后需核对线上 `last-modified` 或执行 `pnpm deploy:tokyo --no-build`。
