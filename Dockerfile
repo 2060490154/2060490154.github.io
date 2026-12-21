@@ -1,7 +1,7 @@
 # Base stage for building the static files
-FROM node:20.18.0-alpine AS base
+FROM node:26.13.1-alpine AS base
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@12.22.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .

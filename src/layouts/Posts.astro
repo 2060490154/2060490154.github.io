@@ -20,11 +20,9 @@ const { page } = Astro.props;
   <Header activeNav="posts" />
   <Main pageTitle="文章列表" pageDesc="记录思考、随笔与探索。">
     <ul>
-      {
-        page.data.map(({ data, slug }) => (
-          <Card href={`/posts/${slug}/`} frontmatter={data} />
-        ))
-      }
+      {page.data.map(({ data, id }) => (
+        <Card href={`/posts/${id}/`} frontmatter={data} />
+      ))}
     </ul>
   </Main>
 

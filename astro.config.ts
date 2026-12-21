@@ -4,11 +4,22 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
-import tailwind from "@astrojs/tailwind";
+import { unified } from "@astrojs/markdown-remark";
+import tailwindcss from "@tailwindcss/vite";
+import {
+  transformerMetaMap,
+  transformerMetaWordHighlight,
+  transformerNotationDiff,
+  transformerNotationHighlight,
+  transformerNotationWordHighlight,
+} from "@shikijs/transformers";
 import remarkToc from "remark-toc";
 import remarkCollapse from "remark-collapse";
 import sitemap from "@astrojs/sitemap";
+import rehypeCallouts from "rehype-callouts";
 import { SITE } from "./src/config";
+import { transformerFileName } from "./src/utils/transformers/fileName";
+import { transformerMetaHighlight } from "./src/utils/transformers/metaHighlight";
 // other imports
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -168,38 +179,49 @@ export default defineConfig({
   // transfer by ~12 KB. Net change on LCP was zero, so the external 1-year
   // immutable stylesheet stays.
   integrations: [
-    tailwind({
-      applyBaseStyles: false,
-    }),
     sitemap({
       filter: page => SITE.showArchives || !page.endsWith("/archives"),
     }),
     earlyHintsIntegration(),
   ],
   markdown: {
-    remarkPlugins: [
-      remarkMath,
-      [
-        remarkToc,
-        {
-          heading: "目录|(table[ -]of[ -])?contents?|toc",
-        },
+    processor: unified({
+      remarkPlugins: [
+        remarkMath,
+        [
+          remarkToc,
+          {
+            heading: "目录|(table[ -]of[ -])?contents?|toc",
+          },
+        ],
+        [
+          remarkCollapse,
+          {
+            test: "目录|table of contents",
+          },
+        ],
       ],
-      [
-        remarkCollapse,
-        {
-          test: "目录|table of contents",
-        },
-      ],
-    ],
-    rehypePlugins: [rehypeKatex],
+      rehypePlugins: [rehypeKatex, rehypeCallouts],
+    }),
     shikiConfig: {
       // For more themes, visit https://shiki.style/themes
       themes: { light: "min-light", dark: "night-owl" },
       wrap: true,
+      transformers: [
+        transformerFileName({ hideDot: false }),
+        transformerMetaHighlight(),
+        transformerMetaMap({
+          classMap: { ins: "diff add", del: "diff remove" },
+        }),
+        transformerMetaWordHighlight(),
+        transformerNotationDiff({ matchAlgorithm: "v3" }),
+        transformerNotationHighlight(),
+        transformerNotationWordHighlight(),
+      ],
     },
   },
   vite: {
+    plugins: [tailwindcss()],
     optimizeDeps: {
       exclude: ["@resvg/resvg-js"],
     },

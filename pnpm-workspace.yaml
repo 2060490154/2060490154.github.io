@@ -2,3 +2,19 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+minimumReleaseAgeExclude:
+  - '@typescript-eslint/eslint-plugin@8.77.0'
+  - '@typescript-eslint/parser@8.77.0'
+  - '@typescript-eslint/project-service@8.77.0'
+  - '@typescript-eslint/scope-manager@8.77.0'
+  - '@typescript-eslint/tsconfig-utils@8.77.0'
+  - '@typescript-eslint/type-utils@8.77.0'
+  - '@typescript-eslint/types@8.77.0'
+  - '@typescript-eslint/typescript-estree@8.77.0'
+  - '@typescript-eslint/utils@8.77.0'
+  - '@typescript-eslint/visitor-keys@8.77.0'
+  - typescript-eslint@8.77.0
+  - '@shikijs/core@4.7.0'
+  - '@shikijs/primitive@4.7.0'
+  - '@shikijs/transformers@4.7.0'
+  - '@shikijs/types@4.7.0'

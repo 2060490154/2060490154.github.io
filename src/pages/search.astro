@@ -13,8 +13,8 @@ const posts = await getCollection("blog");
 const sortedPosts = getSortedPosts(posts);
 
 // Only serialize fields needed by client-side search
-const searchList = sortedPosts.map(({ data, slug }) => ({
-  slug,
+const searchList = sortedPosts.map(({ data, id }) => ({
+  id,
   title: data.title,
   description: data.description,
   tags: data.tags,

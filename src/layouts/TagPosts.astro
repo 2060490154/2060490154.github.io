@@ -26,11 +26,9 @@ const { page, tag, tagName } = Astro.props;
     pageDesc={`标签包含 “${tagName}” 的所有文章。`}
   >
     <ul>
-      {
-        page.data.map(({ data, slug }) => (
-          <Card href={`/posts/${slug}/`} frontmatter={data} />
-        ))
-      }
+      {page.data.map(({ data, id }) => (
+        <Card href={`/posts/${id}/`} frontmatter={data} />
+      ))}
     </ul>
   </Main>
 

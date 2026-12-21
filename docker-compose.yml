@@ -1,6 +1,6 @@
 services:
   app:
-    image: node:20.18.0
+    image: node:26.13.1
     ports:
       - 4321:4321
     working_dir: /app

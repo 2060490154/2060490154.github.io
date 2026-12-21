@@ -19,23 +19,23 @@ const { props } = Astro;
 
 <Breadcrumbs />
 <main id="main-content">
-  {
-    "titleTransition" in props ? (
-      <h1>
-        {props.pageTitle[0]}
-        <span style={`view-transition-name: tag-${props.titleTransition}`}>
-          {props.pageTitle[1]}
-        </span>
-      </h1>
-    ) : (
-      <h1>{props.pageTitle}</h1>
-    )
-  }
+  {"titleTransition" in props ? (
+    <h1>
+      {props.pageTitle[0]}
+      <span style={`view-transition-name: tag-${props.titleTransition}`}>
+        {props.pageTitle[1]}
+      </span>
+    </h1>
+  ) : (
+    <h1>{props.pageTitle}</h1>
+  )}
   <p>{props.pageDesc}</p>
   <slot />
 </main>
 
 <style>
+  @reference "../styles/base.css";
+
   #main-content {
     @apply mx-auto w-full max-w-3xl px-4 pb-4;
   }

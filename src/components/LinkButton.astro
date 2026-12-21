@@ -19,24 +19,22 @@ const {
 } = Astro.props;
 ---
 
-{
-  disabled ? (
-    <span
-      class:list={["group inline-block", className]}
-      title={title}
-      aria-disabled={disabled}
-    >
-      <slot />
-    </span>
-  ) : (
-    <a
-      {href}
-      data-astro-prefetch={prefetch}
-      class:list={["group inline-block hover:text-skin-accent", className]}
-      aria-label={ariaLabel}
-      title={title}
-    >
-      <slot />
-    </a>
-  )
-}
+{disabled ? (
+  <span
+    class:list={["group inline-block", className]}
+    title={title}
+    aria-disabled={disabled}
+  >
+    <slot />
+  </span>
+) : (
+  <a
+    {href}
+    data-astro-prefetch={prefetch}
+    class:list={["group inline-block hover:text-skin-accent", className]}
+    aria-label={ariaLabel}
+    title={title}
+  >
+    <slot />
+  </a>
+)}

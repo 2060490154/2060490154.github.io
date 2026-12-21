@@ -17,7 +17,9 @@ let tags = getUniqueTags(posts);
   <Header activeNav="tags" />
   <Main pageTitle="标签" pageDesc="文章中使用的所有分类标签。">
     <ul>
-      {tags.map(({ tag, tagName }) => <Tag {tag} {tagName} size="lg" />)}
+      {tags.map(({ tag, tagName }) => (
+        <Tag {tag} {tagName} size="lg" />
+      ))}
     </ul>
   </Main>
   <Footer />

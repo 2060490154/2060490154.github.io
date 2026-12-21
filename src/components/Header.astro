@@ -11,40 +11,40 @@ const { activeNav } = Astro.props;
 ---
 
 <header>
-  <a id="skip-to-content" href="#main-content">跳转到正文</a>
+  <a id="skip-to-content" href="#main-content">
+    跳转到正文
+  </a>
   <div class="nav-container">
     <div class="top-nav-wrap">
       <a href="/" class="logo whitespace-nowrap" aria-label={SITE.title}>
-        {
-          LOGO_IMAGE.enable ? (
-            LOGO_IMAGE.svg ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 48 48"
-                width={LOGO_IMAGE.width}
-                height={LOGO_IMAGE.height}
-                class="!h-24 !w-24"
-                style={`width:${LOGO_IMAGE.width}px;height:${LOGO_IMAGE.height}px`}
-                role="img"
-                aria-label={SITE.title}
-              >
-                <path
-                  fill="#1e88e5"
-                  d="M28.465 38.611c.419-1.105.664-2.365.664-3.714 0-4.133-2.211-7.494-4.929-7.494-2.741 0-4.951 3.361-4.951 7.494 0 1.326.221 2.586.641 3.669-9.041.951-15.407 4.731-17.993 6.432 4.355-6.278 8.909-13.638 13.262-22.105 1.083-2.101 2.101-4.178 3.05-6.211.375.243.751.509 1.171.775 1.945 1.215 3.759 1.879 5.084 2.233-.973-.73-2.033-1.613-3.116-2.697-.817-.817-1.547-1.637-2.167-2.433C21.016 10.538 22.608 6.669 24 3c2.32 6.144 5.217 12.842 8.841 19.893 2.343 4.531 4.731 8.754 7.117 12.644-.685-.375-1.437-.73-2.233-1.039-1.371-.53-2.652-.862-3.759-1.06 1.503.751 3.25 1.747 5.084 3.073 1.194.885 2.254 1.769 3.161 2.631l.045.045c1.26 2.056 2.565 3.957 3.846 5.813-2.541-1.681-8.796-5.395-17.637-6.389z"
-                />
-              </svg>
-            ) : (
-              <img
-                src="/assets/logo.png"
-                alt={SITE.title}
-                width={LOGO_IMAGE.width}
-                height={LOGO_IMAGE.height}
+        {LOGO_IMAGE.enable ? (
+          LOGO_IMAGE.svg ? (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 48 48"
+              width={LOGO_IMAGE.width}
+              height={LOGO_IMAGE.height}
+              class="h-24! w-24!"
+              style={`width:${LOGO_IMAGE.width}px;height:${LOGO_IMAGE.height}px`}
+              role="img"
+              aria-label={SITE.title}
+            >
+              <path
+                fill="#1e88e5"
+                d="M28.465 38.611c.419-1.105.664-2.365.664-3.714 0-4.133-2.211-7.494-4.929-7.494-2.741 0-4.951 3.361-4.951 7.494 0 1.326.221 2.586.641 3.669-9.041.951-15.407 4.731-17.993 6.432 4.355-6.278 8.909-13.638 13.262-22.105 1.083-2.101 2.101-4.178 3.05-6.211.375.243.751.509 1.171.775 1.945 1.215 3.759 1.879 5.084 2.233-.973-.73-2.033-1.613-3.116-2.697-.817-.817-1.547-1.637-2.167-2.433C21.016 10.538 22.608 6.669 24 3c2.32 6.144 5.217 12.842 8.841 19.893 2.343 4.531 4.731 8.754 7.117 12.644-.685-.375-1.437-.73-2.233-1.039-1.371-.53-2.652-.862-3.759-1.06 1.503.751 3.25 1.747 5.084 3.073 1.194.885 2.254 1.769 3.161 2.631l.045.045c1.26 2.056 2.565 3.957 3.846 5.813-2.541-1.681-8.796-5.395-17.637-6.389z"
               />
-            )
+            </svg>
           ) : (
-            SITE.title
+            <img
+              src="/assets/logo.png"
+              alt={SITE.title}
+              width={LOGO_IMAGE.width}
+              height={LOGO_IMAGE.height}
+            />
           )
-        }
+        ) : (
+          SITE.title
+        )}
       </a>
       <nav id="nav-menu">
         <button
@@ -100,42 +100,40 @@ const { activeNav } = Astro.props;
               关于
             </a>
           </li>
-          {
-            SITE.showArchives && (
-              <li>
-                <LinkButton
-                  href="/archives/"
-                  className={`focus-outline flex justify-center p-3 sm:p-1`}
-                  ariaLabel="归档"
-                  title="归档"
-                  prefetch="hover"
+          {SITE.showArchives && (
+            <li>
+              <LinkButton
+                href="/archives/"
+                className={`focus-outline flex justify-center p-3 sm:p-1`}
+                ariaLabel="归档"
+                title="归档"
+                prefetch="hover"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class:list={[
+                    "icon icon-tabler icons-tabler-outline hidden! sm:inline-block!",
+                    activeNav === "archives" && "stroke-skin-accent!",
+                  ]}
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class:list={[
-                      "icon icon-tabler icons-tabler-outline !hidden sm:!inline-block",
-                      activeNav === "archives" && "!stroke-skin-accent",
-                    ]}
-                  >
-                    <>
-                      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                      <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
-                      <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10" />
-                      <path d="M10 12l4 0" />
-                    </>
-                  </svg>
-                  <span
-                    class:list={[
-                      "sm:sr-only",
-                      activeNav === "archives" && "active",
-                    ]}
-                  >
-                    归档
-                  </span>
-                </LinkButton>
-              </li>
-            )
-          }
+                  <>
+                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                    <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+                    <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10" />
+                    <path d="M10 12l4 0" />
+                  </>
+                </svg>
+                <span
+                  class:list={[
+                    "sm:sr-only",
+                    activeNav === "archives" && "active",
+                  ]}
+                >
+                  归档
+                </span>
+              </LinkButton>
+            </li>
+          )}
           <li>
             <LinkButton
               href="/search/"
@@ -149,33 +147,30 @@ const { activeNav } = Astro.props;
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 class="scale-125 sm:scale-100"
-                ><path
-                  d="M19.023 16.977a35.13 35.13 0 0 1-1.367-1.384c-.372-.378-.596-.653-.596-.653l-2.8-1.337A6.962 6.962 0 0 0 16 9c0-3.859-3.14-7-7-7S2 5.141 2 9s3.14 7 7 7c1.763 0 3.37-.66 4.603-1.739l1.337 2.8s.275.224.653.596c.387.363.896.854 1.384 1.367l1.358 1.392.604.646 2.121-2.121-.646-.604c-.379-.372-.885-.866-1.391-1.36zM9 14c-2.757 0-5-2.243-5-5s2.243-5 5-5 5 2.243 5 5-2.243 5-5 5z"
-                ></path>
+              >
+                <path d="M19.023 16.977a35.13 35.13 0 0 1-1.367-1.384c-.372-.378-.596-.653-.596-.653l-2.8-1.337A6.962 6.962 0 0 0 16 9c0-3.859-3.14-7-7-7S2 5.141 2 9s3.14 7 7 7c1.763 0 3.37-.66 4.603-1.739l1.337 2.8s.275.224.653.596c.387.363.896.854 1.384 1.367l1.358 1.392.604.646 2.121-2.121-.646-.604c-.379-.372-.885-.866-1.391-1.36zM9 14c-2.757 0-5-2.243-5-5s2.243-5 5-5 5 2.243 5 5-2.243 5-5 5z"></path>
               </svg>
               <span class="sr-only">搜索</span>
             </LinkButton>
           </li>
-          {
-            SITE.lightAndDarkMode && (
-              <li>
-                <button
-                  id="theme-btn"
-                  class="focus-outline"
-                  title="切换浅色与深色模式"
-                  aria-label="auto"
-                  aria-live="polite"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" id="moon-svg">
-                    <path d="M20.742 13.045a8.088 8.088 0 0 1-2.077.271c-2.135 0-4.14-.83-5.646-2.336a8.025 8.025 0 0 1-2.064-7.723A1 1 0 0 0 9.73 2.034a10.014 10.014 0 0 0-4.489 2.582c-3.898 3.898-3.898 10.243 0 14.143a9.937 9.937 0 0 0 7.072 2.93 9.93 9.93 0 0 0 7.07-2.929 10.007 10.007 0 0 0 2.583-4.491 1.001 1.001 0 0 0-1.224-1.224zm-2.772 4.301a7.947 7.947 0 0 1-5.656 2.343 7.953 7.953 0 0 1-5.658-2.344c-3.118-3.119-3.118-8.195 0-11.314a7.923 7.923 0 0 1 2.06-1.483 10.027 10.027 0 0 0 2.89 7.848 9.972 9.972 0 0 0 7.848 2.891 8.036 8.036 0 0 1-1.484 2.059z" />
-                  </svg>
-                  <svg xmlns="http://www.w3.org/2000/svg" id="sun-svg">
-                    <path d="M6.993 12c0 2.761 2.246 5.007 5.007 5.007s5.007-2.246 5.007-5.007S14.761 6.993 12 6.993 6.993 9.239 6.993 12zM12 8.993c1.658 0 3.007 1.349 3.007 3.007S13.658 15.007 12 15.007 8.993 13.658 8.993 12 10.342 8.993 12 8.993zM10.998 19h2v3h-2zm0-17h2v3h-2zm-9 9h3v2h-3zm17 0h3v2h-3zM4.219 18.363l2.12-2.122 1.415 1.414-2.12 2.122zM16.24 6.344l2.122-2.122 1.414 1.414-2.122 2.122zM6.342 7.759 4.22 5.637l1.415-1.414 2.12 2.122zm13.434 10.605-1.414 1.414-2.122-2.122 1.414-1.414z" />
-                  </svg>
-                </button>
-              </li>
-            )
-          }
+          {SITE.lightAndDarkMode && (
+            <li>
+              <button
+                id="theme-btn"
+                class="focus-outline"
+                title="切换浅色与深色模式"
+                aria-label="auto"
+                aria-live="polite"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" id="moon-svg">
+                  <path d="M20.742 13.045a8.088 8.088 0 0 1-2.077.271c-2.135 0-4.14-.83-5.646-2.336a8.025 8.025 0 0 1-2.064-7.723A1 1 0 0 0 9.73 2.034a10.014 10.014 0 0 0-4.489 2.582c-3.898 3.898-3.898 10.243 0 14.143a9.937 9.937 0 0 0 7.072 2.93 9.93 9.93 0 0 0 7.07-2.929 10.007 10.007 0 0 0 2.583-4.491 1.001 1.001 0 0 0-1.224-1.224zm-2.772 4.301a7.947 7.947 0 0 1-5.656 2.343 7.953 7.953 0 0 1-5.658-2.344c-3.118-3.119-3.118-8.195 0-11.314a7.923 7.923 0 0 1 2.06-1.483 10.027 10.027 0 0 0 2.89 7.848 9.972 9.972 0 0 0 7.848 2.891 8.036 8.036 0 0 1-1.484 2.059z" />
+                </svg>
+                <svg xmlns="http://www.w3.org/2000/svg" id="sun-svg">
+                  <path d="M6.993 12c0 2.761 2.246 5.007 5.007 5.007s5.007-2.246 5.007-5.007S14.761 6.993 12 6.993 6.993 9.239 6.993 12zM12 8.993c1.658 0 3.007 1.349 3.007 3.007S13.658 15.007 12 15.007 8.993 13.658 8.993 12 10.342 8.993 12 8.993zM10.998 19h2v3h-2zm0-17h2v3h-2zm-9 9h3v2h-3zm17 0h3v2h-3zM4.219 18.363l2.12-2.122 1.415 1.414-2.12 2.122zM16.24 6.344l2.122-2.122 1.414 1.414-2.122 2.122zM6.342 7.759 4.22 5.637l1.415-1.414 2.12 2.122zm13.434 10.605-1.414 1.414-2.122-2.122 1.414-1.414z" />
+                </svg>
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
     </div>
@@ -184,6 +179,8 @@ const { activeNav } = Astro.props;
 </header>
 
 <style>
+  @reference "../styles/base.css";
+
   #skip-to-content {
     @apply absolute -top-full left-16 z-50 bg-skin-accent px-3 py-2 text-skin-inverted transition-all focus:top-4;
   }

@@ -17,7 +17,9 @@ const { noMarginTop = false } = Astro.props;
   <div class="footer-wrapper">
     <Socials centered />
     <div class="copyright-wrapper">
-      <span>Copyright &#169; {currentYear} {SITE.title}</span>
+      <span>
+        Copyright &#169; {currentYear} {SITE.title}
+      </span>
       <span class="separator">&nbsp;|&nbsp;</span>
       <span>保留所有权利</span>
     </div>
@@ -25,6 +27,8 @@ const { noMarginTop = false } = Astro.props;
 </footer>
 
 <style>
+  @reference "../styles/base.css";
+
   footer {
     @apply w-full;
   }

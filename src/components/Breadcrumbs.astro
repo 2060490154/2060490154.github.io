@@ -44,29 +44,29 @@ const labelFor = (segment: string) =>
       <a href="/">首页</a>
       <span aria-hidden="true">&raquo;</span>
     </li>
-    {
-      breadcrumbList.map((breadcrumb, index) =>
-        index + 1 === breadcrumbList.length ? (
-          <li>
-            <span
-              class={`${index > 0 ? "lowercase" : "capitalize"}`}
-              aria-current="page"
-            >
-              {labelFor(breadcrumb)}
-            </span>
-          </li>
-        ) : (
-          <li>
-            <a href={`/${breadcrumb}/`}>{labelFor(breadcrumb)}</a>
-            <span aria-hidden="true">&raquo;</span>
-          </li>
-        )
+    {breadcrumbList.map((breadcrumb, index) =>
+      index + 1 === breadcrumbList.length ? (
+        <li>
+          <span
+            class={`${index > 0 ? "lowercase" : "capitalize"}`}
+            aria-current="page"
+          >
+            {labelFor(breadcrumb)}
+          </span>
+        </li>
+      ) : (
+        <li>
+          <a href={`/${breadcrumb}/`}>{labelFor(breadcrumb)}</a>
+          <span aria-hidden="true">&raquo;</span>
+        </li>
       )
-    }
+    )}
   </ul>
 </nav>
 
 <style>
+  @reference "../styles/base.css";
+
   .breadcrumb {
     @apply mx-auto mb-1 mt-8 w-full max-w-3xl px-4;
   }

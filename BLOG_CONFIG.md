@@ -23,11 +23,13 @@
 
 ## 二、 技术栈与本地开发环境
 
-* **核心框架**：[Astro v4.16.x](https://astro.build/)（采用静态构建模式 `output: "static"`）
-* **基础主题**：AstroPaper v4.8.0（深度定制、汉化与优化版）
-* **Node.js 运行时**：v20.18.0 LTS（通过根目录下 `.node-version` 严格锁定，保证本地与云端一致）
+* **核心框架**：[Astro v7.5.x](https://astro.build/)（采用静态构建模式 `output: "static"`）
+* **基础主题**：AstroPaper 深度定制、汉化与优化版（2026-12-22 已将依赖栈升级至 Astro 7 / Tailwind 4）
+* **Node.js 运行时**：v26.13.1（通过根目录下 `.node-version` 严格锁定，要求 `>=22.23.4`，保证本地与云端一致）
 * **包管理器**：pnpm（仓库只保留 `pnpm-lock.yaml`；`package-lock.json` 已移除，避免两套锁文件互相漂移）。CI 与 Cloudflare Pages 均走 pnpm。
-* **样式框架**：Tailwind CSS v3 + @tailwindcss/typography
+* **样式框架**：Tailwind CSS v4 + @tailwindcss/typography + @tailwindcss/vite（CSS-first 配置，主题 token 位于 `src/styles/base.css`）
+* **内容集合**：Astro Content Layer API，配置文件位于 `src/content.config.ts`，使用 `glob()` loader
+* **TypeScript / Lint**：TypeScript 6.0.x（`@astrojs/check` 与 `typescript-eslint` 暂未支持 TS 7）+ ESLint 10 + Prettier 3
 * **离线字体与降级**：
   * **正文字体**：纯原生系统字体栈（macOS/iOS 苹方与 SFMono，Windows 微软雅黑与 Consolas，Linux 文泉驿微米黑与 Liberation Mono）。彻底移除外部 Google Fonts 网络依赖，0ms 渲染无闪烁。
   * **OpenGraph 本地字体**：`src/assets/fonts/regular.ttf` 与 `bold.ttf` 用于编译期 Satori 西文封面渲染；若标题/简介包含中文等非 ASCII 字符，优先读取可选的本地 `cjk-regular.ttf` / `cjk-bold.ttf`，否则自动按字符子集从 Google Fonts 拉取 `Noto Sans SC`（带 8s 超时与容错降级）。
@@ -36,14 +38,14 @@
 ```bash
 pnpm install       # 安装依赖（唯一锁文件 pnpm-lock.yaml）
 pnpm dev           # 本地启动开发服务器 (http://localhost:4321)
-pnpm build         # 本地生产打包 (输出至 dist/)
+pnpm build         # 类型检查 + 生产打包 (astro check && astro build，输出至 dist/)
 pnpm preview       # 本地预览打包产物
 pnpm new "标题"     # 生成文章骨架（见第六节第 1 条）
 pnpm ship          # 提交 + 推送，触发 Cloudflare Pages 自动部署
 pnpm flush         # 清 Cloudflare 边缘缓存（改老文章后才需要）
 pnpm lint          # ESLint
 pnpm format:check  # Prettier 校验（Windows 上会因 CRLF 误报，见第六节）
-pnpm check         # TypeScript & Astro 模板诊断（astro check）
+pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build 也会自动执行）
 ```
 
 ---
@@ -195,6 +197,42 @@ pnpm check         # TypeScript & Astro 模板诊断（astro check）
   * 享受同域名 HTTP/3 连接复用（免除了跨域图床 100~200ms 的额外 DNS + TLS 握手）。
   * **缓存差异**：`src/assets/` 里的图会生成带内容哈希的文件名，命中 `/_astro/*` 的 1 年 immutable；`public/` 下的文件保持原名，`public/assets/` 与 `public/images/` 均已配置 1 天缓存（`max-age=86400`）。想要长期强缓存，优先把图放到 `src/assets/` 走哈希。
 
+### 3. 代码块与提示框（Shiki + rehype-callouts）
+代码块由 Shiki 渲染，`astro.config.ts` 已启用以下扩展（转换器位于 `src/utils/transformers/`）：
+
+* **文件名徽标**：支持 `file="demo.js"`，同时兼容旧文章的 `title="Demo.cs"`。
+  ````markdown
+  ```js file="demo.js"
+  const answer = 42;
+  ```
+  ````
+* **高亮指定行**：`{1,5-6}` 或带空格的 `{1, 5-6}`。
+  ````markdown
+  ```text {1, 5-6}
+  第1行
+  第5行
+  第6行
+  ```
+  ````
+* **diff 增删行**：用 `ins={2-3}` / `del={8}`，或代码注释 `// [!code ++]` / `// [!code --]`。
+  ````markdown
+  ```text ins={2-3} del={8}
+  第1行
+  第2行
+  ```
+  ````
+* **关键词高亮**：`/关键词/` 或 `// [!code word:关键词]`。
+* **提示框（Callouts）**：使用 Obsidian 语法，支持 `note`、`tip`、`info`、`important`、`success`、`question`、`warning`、`danger`、`bug`、`example`、`quote` 等类型；类型后可加 `-` 默认折叠、`+` 默认展开。
+  ```markdown
+  > [!note] 提示标题
+  > 这是提示内容，支持 **Markdown**。
+
+  > [!WARNING]- 可折叠警告
+  > 点开后才能看到的内容。
+  ```
+
+> 旧文中的 expressive-code 语法（如 `collapse=`、`startLineNumber=`）不是标准 Shiki 语义，目前不会生效；需要折叠内容请改用 callout 折叠语法。
+
 ---
 
 ## 六、 部署发布与日常运维流程
@@ -236,10 +274,12 @@ pnpm check         # TypeScript & Astro 模板诊断（astro check）
 | 文件路径 | 核心用途 |
 | :--- | :--- |
 | `src/config.ts` | 站点基本信息、作者名、Slogan、社交媒体链接与 Giscus 配置 |
-| `astro.config.ts` | Astro 框架配置、Prefetch 分级策略（`prefetchAll: false`）、Markdown/LaTeX 插件 |
+| `astro.config.ts` | Astro 框架配置、Prefetch 分级策略（`prefetchAll: false`）、Markdown/LaTeX/Callout 插件、Shiki transformers |
+| `src/utils/transformers/` | 自定义 Shiki transformer：文件名徽标、兼容带空格的行高亮语法 |
 | `PERF-RESEARCH.md` | 性能调研报告：方案矩阵、A/B 数据、真实用户 RUM 数据与决策依据 |
 | `public/_headers` | 全部响应头：缓存策略（哈希资源 1 年 immutable、非哈希 `/assets/*` 1 天、HTML 按类型分 TTL）+ 安全头（HSTS / CSP / X-Frame-Options / Permissions-Policy） |
-| `tailwind.config.cjs` | 样式与原生跨平台系统字体栈配置 |
+| `src/styles/base.css` | Tailwind CSS v4 入口、主题颜色 token、原生跨平台系统字体栈与全局基础样式 |
+| `src/content.config.ts` | Content Layer 集合定义与 frontmatter schema（`glob()` loader） |
 | `src/layouts/Layout.astro` | 全站根 HTML 骨架、SEO 结构化数据、内联主题切换脚本 |
 | `src/layouts/PostDetails.astro` | 文章详情页模版、上一篇/下一篇导航、回到顶部、KaTeX 样式按需引入 |
 | `src/components/Comments.astro` | giscus 评论区（原生脚本 + 点击加载 + 主题同步，无 React；不点不拉第三方资源） |
@@ -384,5 +424,3 @@ pnpm check         # TypeScript & Astro 模板诊断（astro check）
 | 精准清缓存 + 预热 | [scripts/flush-cache.mjs](./scripts/flush-cache.mjs) 默认按 URL 精准清除（支持 `--all` / `--warm-only`） | 保留 `/_astro/*` 不可变缓存不被误清，并在发布后并发预热关键页面 |
 | Speculation Rules 去重 | [Layout.astro](./src/layouts/Layout.astro) `prefetch` 降级为 `conservative` | 消除与同条件 `prerender (moderate)` 的冗余调度 |
 | 工程与渲染细节 | `Card`/`Datetime` 改为纯 `.astro` 组件并移除 `@astrojs/react`；`about.md` 补齐 `width`/`height`/`loading="lazy"`；文章阅读进度条改为 `transform: scaleX()` + `requestAnimationFrame` | 消除 `dist/_astro/client.*.js` 140 KB 死产物、消除滚动回流与图片 CLS |
-
-

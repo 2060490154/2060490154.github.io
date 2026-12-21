@@ -29,17 +29,15 @@ const headingClass = "text-lg font-medium decoration-dashed hover:underline";
     data-astro-prefetch={prefetch || undefined}
     class="inline-block text-lg font-medium text-skin-accent decoration-dashed underline-offset-4 focus-visible:no-underline focus-visible:underline-offset-0"
   >
-    {
-      secHeading ? (
-        <h2 style={headingStyle} class={headingClass}>
-          {title}
-        </h2>
-      ) : (
-        <h3 style={headingStyle} class={headingClass}>
-          {title}
-        </h3>
-      )
-    }
+    {secHeading ? (
+      <h2 style={headingStyle} class={headingClass}>
+        {title}
+      </h2>
+    ) : (
+      <h3 style={headingStyle} class={headingClass}>
+        {title}
+      </h3>
+    )}
   </a>
   <Datetime pubDatetime={pubDatetime} modDatetime={modDatetime} />
   <p>{description}</p>
