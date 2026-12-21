@@ -74,29 +74,17 @@ const { activeNav } = Astro.props;
         </button>
         <ul id="menu-items" class="display-none sm:flex">
           <li>
-            <a
-              href="/posts/"
-              data-astro-prefetch="hover"
-              class={activeNav === "posts" ? "active" : ""}
-            >
+            <a href="/posts/" class={activeNav === "posts" ? "active" : ""}>
               文章
             </a>
           </li>
           <li>
-            <a
-              href="/tags/"
-              data-astro-prefetch="hover"
-              class={activeNav === "tags" ? "active" : ""}
-            >
+            <a href="/tags/" class={activeNav === "tags" ? "active" : ""}>
               标签
             </a>
           </li>
           <li>
-            <a
-              href="/about/"
-              data-astro-prefetch="hover"
-              class={activeNav === "about" ? "active" : ""}
-            >
+            <a href="/about/" class={activeNav === "about" ? "active" : ""}>
               关于
             </a>
           </li>
@@ -107,7 +95,6 @@ const { activeNav } = Astro.props;
                 className={`focus-outline flex justify-center p-3 sm:p-1`}
                 ariaLabel="归档"
                 title="归档"
-                prefetch="hover"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -142,7 +129,6 @@ const { activeNav } = Astro.props;
               } flex`}
               ariaLabel="搜索"
               title="搜索"
-              prefetch="hover"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -252,22 +238,3 @@ const { activeNav } = Astro.props;
     @apply opacity-100;
   }
 </style>
-
-<script is:inline>
-  (() => {
-    const menuBtn = document.querySelector(".hamburger-menu");
-    const menuIcon = document.querySelector(".menu-icon");
-    const menuItems = document.querySelector("#menu-items");
-
-    menuBtn?.addEventListener("click", () => {
-      const menuExpanded = menuBtn.getAttribute("aria-expanded") === "true";
-      menuIcon?.classList.toggle("is-active");
-      menuBtn.setAttribute("aria-expanded", menuExpanded ? "false" : "true");
-      menuBtn.setAttribute(
-        "aria-label",
-        menuExpanded ? "打开菜单" : "关闭菜单"
-      );
-      menuItems?.classList.toggle("display-none");
-    });
-  })();
-</script>

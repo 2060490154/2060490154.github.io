@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
-import { unified } from "@astrojs/markdown-remark";
+import { rehypeHeadingIds, unified } from "@astrojs/markdown-remark";
 import tailwindcss from "@tailwindcss/vite";
 import {
   transformerMetaMap,
@@ -20,6 +20,7 @@ import rehypeCallouts from "rehype-callouts";
 import { SITE } from "./src/config";
 import { transformerFileName } from "./src/utils/transformers/fileName";
 import { transformerMetaHighlight } from "./src/utils/transformers/metaHighlight";
+import { rehypeArticleEnhancements } from "./src/utils/rehypeArticleEnhancements";
 // other imports
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -150,6 +151,27 @@ function earlyHintsIntegration(): AstroIntegration {
           "utf8"
         );
 
+        // 2.5. Switch KaTeX @font-face from font-display:block to swap to prevent FOIT
+        const astroAssetsDir = path.join(distDir, "_astro");
+        try {
+          const assetEntries = await readdir(astroAssetsDir);
+          for (const file of assetEntries) {
+            if (file.startsWith("katex.min.") && file.endsWith(".css")) {
+              const cssPath = path.join(astroAssetsDir, file);
+              const css = await readFile(cssPath, "utf8");
+              if (css.includes("font-display:block")) {
+                await writeFile(
+                  cssPath,
+                  css.replaceAll("font-display:block", "font-display:swap"),
+                  "utf8"
+                );
+              }
+            }
+          }
+        } catch {
+          // _astro may not exist in minimal builds
+        }
+
         // 3. Precompress static text assets with Brotli-11 for zero-CPU Caddy delivery
         const compressedCount = await precompressBrotli(distDir);
 
@@ -165,14 +187,12 @@ function earlyHintsIntegration(): AstroIntegration {
 export default defineConfig({
   site: SITE.website,
   trailingSlash: "always",
-  // Prefetch only what the visitor is actually likely to open: post cards and
-  // prev/next links carry `data-astro-prefetch="viewport"`; everything else is
-  // left alone. `prefetchAll` would fetch every link in the viewport (~66 KB on
-  // the home page) which is wasted on mobile data plans.
-  prefetch: {
-    prefetchAll: false,
-    defaultStrategy: "hover",
-  },
+  // Navigation preloading is handled natively by <script type="speculationrules">
+  // in Layout.astro (moderate prerender on hover/pointerdown), with a tiny
+  // hover/touch fallback for browsers without Speculation Rules support.
+  // Disabling Astro's built-in prefetch avoids shipping an extra runtime script
+  // and prevents viewport-triggered bulk prefetching on mobile networks.
+  prefetch: false,
   // Tried `build.inlineStylesheets: "always"` (2026-10-27): the render-blocking
   // CSS hop (~152 ms wasted) disappears and FCP improves ~75 ms, but the extra
   // ~7 KB of CSS inside every document — including every prefetched document —
@@ -202,7 +222,12 @@ export default defineConfig({
           },
         ],
       ],
-      rehypePlugins: [rehypeKatex, rehypeCallouts],
+      rehypePlugins: [
+        rehypeHeadingIds,
+        rehypeKatex,
+        rehypeCallouts,
+        rehypeArticleEnhancements,
+      ],
     }),
     shikiConfig: {
       // For more themes, visit https://shiki.style/themes

@@ -7,15 +7,9 @@ export interface Props {
   href?: string;
   frontmatter: CollectionEntry<"blog">["data"];
   secHeading?: boolean;
-  prefetch?: "hover" | "viewport" | false;
 }
 
-const {
-  href,
-  frontmatter,
-  secHeading = true,
-  prefetch = "viewport",
-} = Astro.props;
+const { href, frontmatter, secHeading = true } = Astro.props;
 
 const { title, pubDatetime, modDatetime, description } = frontmatter;
 
@@ -26,7 +20,6 @@ const headingClass = "text-lg font-medium decoration-dashed hover:underline";
 <li class="my-6">
   <a
     href={href}
-    data-astro-prefetch={prefetch || undefined}
     class="inline-block text-lg font-medium text-skin-accent decoration-dashed underline-offset-4 focus-visible:no-underline focus-visible:underline-offset-0"
   >
     {secHeading ? (

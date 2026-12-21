@@ -125,7 +125,6 @@ const { searchList } = Astro.props;
 
       const link = document.createElement("a");
       link.href = `/posts/${item.id}/`;
-      link.setAttribute("data-astro-prefetch", "hover");
       link.className =
         "inline-block text-lg font-medium text-skin-accent decoration-dashed underline-offset-4 focus-visible:no-underline focus-visible:underline-offset-0";
 

@@ -2,7 +2,7 @@
 import { GISCUS } from "@config";
 ---
 
-<div id="giscus-wrapper" class="mt-8">
+<div id="giscus-wrapper" class="mt-8" data-giscus={JSON.stringify(GISCUS)}>
   <button
     id="giscus-load"
     type="button"
@@ -21,57 +21,57 @@ import { GISCUS } from "@config";
   </button>
 </div>
 
-<script is:inline define:vars={{ GISCUS }}>
-  /* Giscus comments loader (click to load)
-   * - No React runtime on the blog side: uses the official giscus client script
-   * - On demand: mounting the widget pulls ~116 KB of third-party assets
-   *   (giscus.app + GitHub avatars), so it only happens when the visitor asks
-   *   for it. Readers that never comment never pay for it.
-   * - Syncs theme when the user toggles light/dark
-   */
-  (() => {
-    const config = GISCUS;
-    const containerId = "giscus-wrapper";
-    const buttonId = "giscus-load";
+<script>
+  interface GiscusConfig {
+    repo: string;
+    repoId: string;
+    category: string;
+    categoryId: string;
+    mapping: string;
+    strict: string;
+    reactionsEnabled: string;
+    emitMetadata: string;
+    inputPosition: string;
+    lang: string;
+    loading: string;
+  }
 
-    function currentTheme() {
-      const stored = localStorage.getItem("theme");
-      if (stored === "light" || stored === "dark") return stored;
-      return window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-    }
+  const container = document.getElementById("giscus-wrapper");
+  const button = document.getElementById(
+    "giscus-load"
+  ) as HTMLButtonElement | null;
 
-    function mountGiscus() {
-      const container = document.getElementById(containerId);
-      const button = document.getElementById(buttonId);
-      if (!container || container.dataset.giscusLoaded === "true") return;
+  if (container && button && container.dataset.giscus) {
+    const config: GiscusConfig = JSON.parse(container.dataset.giscus);
+
+    const currentTheme = () =>
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+
+    const mountGiscus = () => {
+      if (container.dataset.giscusLoaded === "true") return;
       container.dataset.giscusLoaded = "true";
 
-      if (button) {
-        button.disabled = true;
-        button.setAttribute("aria-expanded", "true");
-        const label = button.querySelector("span");
-        if (label) label.textContent = "评论加载中…";
+      button.disabled = true;
+      button.setAttribute("aria-expanded", "true");
+      const label = button.querySelector("span");
+      if (label) label.textContent = "评论加载中…";
 
-        // Remove the placeholder as soon as the iframe is actually there, and
-        // restore it if giscus never shows up (blocked / offline).
-        const observer = new MutationObserver(() => {
-          if (container.querySelector("iframe.giscus-frame")) {
-            observer.disconnect();
-            button.remove();
-          }
-        });
-        observer.observe(container, { childList: true, subtree: true });
-        window.setTimeout(() => {
+      const observer = new MutationObserver(() => {
+        if (container.querySelector("iframe.giscus-frame")) {
           observer.disconnect();
-          if (!container.querySelector("iframe.giscus-frame") && label) {
-            label.textContent = "加载失败，点击重试";
-            button.disabled = false;
-            container.dataset.giscusLoaded = "false";
-          }
-        }, 15000);
-      }
+          button.remove();
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true });
+
+      window.setTimeout(() => {
+        observer.disconnect();
+        if (!container.querySelector("iframe.giscus-frame") && label) {
+          label.textContent = "加载失败，点击重试";
+          button.disabled = false;
+          container.dataset.giscusLoaded = "false";
+        }
+      }, 15000);
 
       const script = document.createElement("script");
       script.src = "https://giscus.app/client.js";
@@ -90,30 +90,23 @@ import { GISCUS } from "@config";
       script.setAttribute("data-lang", config.lang);
       script.setAttribute("data-loading", config.loading);
       container.appendChild(script);
-    }
+    };
 
-    function setup() {
-      const container = document.getElementById(containerId);
-      const button = document.getElementById(buttonId);
-      if (!container || !button) return;
-      button.addEventListener("click", mountGiscus);
-    }
+    button.addEventListener("click", mountGiscus);
 
-    function syncTheme() {
-      const iframe = document.querySelector("iframe.giscus-frame");
-      if (!iframe || !iframe.contentWindow) return;
+    const themeObserver = new MutationObserver(() => {
+      const iframe = document.querySelector<HTMLIFrameElement>(
+        "iframe.giscus-frame"
+      );
+      if (!iframe?.contentWindow) return;
       iframe.contentWindow.postMessage(
         { giscus: { setConfig: { theme: currentTheme() } } },
         "https://giscus.app"
       );
-    }
-
-    const themeObserver = new MutationObserver(syncTheme);
+    });
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
-
-    setup();
-  })();
+  }
 </script>

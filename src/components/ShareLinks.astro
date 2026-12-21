@@ -59,11 +59,10 @@ const shareLinks = [
   </div>
 </div>
 
-<script is:inline>
-  (() => {
-    const btn = document.getElementById("copy-link-btn");
-    const label = document.getElementById("copy-link-label");
-    if (!btn || !label) return;
+<script>
+  const btn = document.getElementById("copy-link-btn");
+  const label = document.getElementById("copy-link-label");
+  if (btn && label) {
     btn.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(window.location.href);
@@ -78,7 +77,7 @@ const shareLinks = [
         }, 1500);
       }
     });
-  })();
+  }
 </script>
 
 <style>

@@ -12,8 +12,9 @@
 
 * 全站首屏阻塞 CSS 已压到约 **5.8KB Brotli**；文章/关于页额外按需加载约 0.9KB 排版样式。
 * 评论区、KaTeX、Callout 主题均按需加载；搜索页已移除 Fuse.js，改为原生多关键词检索。
+* 已移除 Astro Prefetch（消除 `page.*.js` 外部脚本与视口并发预取），统一走 Speculation Rules（`prerender: moderate`）+ 非 Chromium 轻量 hover/touch 兜底；文章页进度条改纯 CSS Scroll-Driven Animation，标题锚点与代码复制按钮改构建期生成，消除加载期强制回流。
 * 北京华为云到东京节点实测 QUIC（ALPN `h3`）握手 3/3 成功，约 **131–141ms**；HTTP/3 可用。
-* 当前没有值得继续投入的页面级大改项；剩余主要是部署 Secret 检查、可选回归门槛，以及付费/备案线路方案。
+* 当前没有值得继续投入的页面级大改项；剩余主要是 Cloudflare DNS 补充 `HTTPS (SVCB)` 记录、部署 Secret 检查，以及付费/备案线路方案。
 
 ---
 
@@ -35,10 +36,12 @@
 
 | 项目 | 当前结果 |
 | :--- | :--- |
-| 全站阻塞 CSS | **5,813 B Brotli**（原始 32,393 B）；升级后未拆前 8,303 B，升级前旧版 6,342 B |
+| 全站阻塞 CSS | **5,865 B Brotli**（原始 32,555 B）；升级后未拆前 8,303 B，升级前旧版 6,342 B |
 | 排版样式 `prose.css` | 4,778 B 原始 / **904 B Brotli**，仅文章页与关于页加载 |
 | Callout 主题 | 5,007 B 原始 / **808 B Brotli**，仅正文含 `> [!type]` 时加载（当前无文章加载） |
-| KaTeX CSS | 6,895 B Brotli，仅正文含公式的文章加载；字体随 CSS 按需加载 |
+| KaTeX CSS 与字体 | **6,911 B Brotli**，仅正文含公式的文章加载；构建期改为 `font-display: swap` 并预加载两枚核心 `.woff2` 字体 |
+| 前端运行时 JS | 全站 **0 外部 JS 请求**（已移除 2.4KB Astro Prefetch 脚本；`<head>` 防闪屏脚本压至 ~300B；交互逻辑由 Vite 压缩内联模块执行） |
+| 文章页交互与渲染 | 阅读进度条优先纯 CSS `animation-timeline: scroll()`；标题 `#` 锚点与代码复制按钮构建期静态生成，单事件委托，消除加载期强制回流 |
 | 搜索页 | HTML 21,552 B 原始 / **6,058 B Brotli**；已移除 29,443 B 原始 / **9,148 B Brotli** 的 SearchBar JS，净省约 **8.4KB Brotli** |
 | 评论区 | 点击按钮后才注入 giscus 脚本，不点不请求第三方资源；无常驻 `dns-prefetch` |
 | OG 图 | 构建期为 `/posts/<slug>.png`，浏览器 `max-age=86400`；不存在的路径返回 404 且 `no-store` |
@@ -56,7 +59,7 @@ Cloudflare Pages 热备仍使用 `public/_headers` 中的 `s-maxage` 边缘缓�
 | 事项 | 结论 |
 | :--- | :--- |
 | 内联全站 CSS（`build.inlineStylesheets: "always"`） | 历史两轮 A/B 净收益为零：FCP 提前但文档变大推迟 LCP，保留外链 immutable CSS |
-| Speculation Rules 预渲染（`experimental.clientPrerender`） | 收益薄且占内存/CPU，暂不开启 |
+| Speculation Rules 预渲染 | 已通过 `<script type="speculationrules">` 开启 `prerender: moderate`（悬停/按下触发），并移除 Astro Prefetch 避免重复请求与视口批量预取 |
 | 搜索页去 Fuse.js | 已落地；原生归一化子串/多关键词匹配，支持中文单字 |
 | `dev.svg` 转 WebP/AVIF | 仅关于页懒加载，Brotli 后 5.5KB，转位图未必更小，保留 |
 | Lighthouse CI 回归门槛 | 可选防退化维护项，尚未加入 |

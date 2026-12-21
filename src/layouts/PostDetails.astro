@@ -11,6 +11,8 @@ import ShareLinks from "@components/ShareLinks.astro";
 import { SITE } from "@config";
 import Comments from "@components/Comments.astro";
 import katexCssHref from "katex/dist/katex.min.css?url";
+import katexMainRegularHref from "katex/dist/fonts/KaTeX_Main-Regular.woff2?url";
+import katexMathItalicHref from "katex/dist/fonts/KaTeX_Math-Italic.woff2?url";
 import calloutCssHref from "rehype-callouts/theme/obsidian?url";
 import "@styles/prose.css";
 
@@ -79,8 +81,35 @@ const nextPost =
 ---
 
 <Layout {...layoutProps}>
-  {hasMath && <link slot="head" rel="stylesheet" href={katexCssHref} />}
+  {hasMath && (
+    <Fragment slot="head">
+      <link
+        rel="preload"
+        href={katexMainRegularHref}
+        as="font"
+        type="font/woff2"
+        crossorigin
+      />
+      <link
+        rel="preload"
+        href={katexMathItalicHref}
+        as="font"
+        type="font/woff2"
+        crossorigin
+      />
+      <link rel="stylesheet" href={katexCssHref} />
+    </Fragment>
+  )}
   {hasCallout && <link slot="head" rel="stylesheet" href={calloutCssHref} />}
+  <div
+    class="progress-container fixed top-0 left-0 z-10 h-1 w-full bg-skin-fill"
+    aria-hidden="true"
+  >
+    <div
+      class="progress-bar h-1 w-full origin-left bg-skin-accent will-change-transform"
+      id="myBar"
+    />
+  </div>
   <Header />
 
   <div class="mx-auto flex w-full max-w-3xl justify-start px-2">
@@ -146,7 +175,6 @@ const nextPost =
       {prevPost && (
         <a
           href={`/posts/${prevPost.id}/`}
-          data-astro-prefetch="viewport"
           class="flex w-full gap-1 hover:opacity-75"
         >
           <svg
@@ -173,7 +201,6 @@ const nextPost =
       {nextPost && (
         <a
           href={`/posts/${nextPost.id}/`}
-          data-astro-prefetch="viewport"
           class="flex w-full justify-end gap-1 text-right hover:opacity-75 sm:col-start-2"
         >
           <div>
@@ -211,47 +238,48 @@ const nextPost =
   .post-title {
     @apply text-2xl font-semibold text-skin-accent;
   }
+  .progress-bar {
+    transform: scaleX(0);
+  }
+  @keyframes grow-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @supports (animation-timeline: scroll()) {
+    .progress-bar {
+      animation: grow-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
 </style>
 
-<script is:inline>
-  /** Create a progress indicator
-   *  at the top (GPU transform, avoids scroll layout thrashing) */
-  function setupProgressBar() {
-    const progressContainer = document.createElement("div");
-    progressContainer.className =
-      "progress-container fixed top-0 left-0 z-10 h-1 w-full bg-skin-fill";
-
-    const progressBar = document.createElement("div");
-    progressBar.className =
-      "progress-bar h-1 w-full origin-left bg-skin-accent will-change-transform";
-    progressBar.id = "myBar";
-    progressBar.style.transform = "scaleX(0)";
-
-    progressContainer.appendChild(progressBar);
-    document.body.appendChild(progressContainer);
-
-    let maxScroll =
-      document.documentElement.scrollHeight -
-      document.documentElement.clientHeight;
+<script>
+  // Reading progress fallback for browsers without CSS Scroll-Driven Animations.
+  // Reads scrollHeight lazily on first scroll to avoid forced layout on load.
+  const progressBar = document.getElementById("myBar");
+  if (
+    progressBar &&
+    !(
+      typeof CSS !== "undefined" &&
+      CSS.supports("animation-timeline", "scroll()")
+    )
+  ) {
     let ticking = false;
-
-    const refreshHeight = () => {
-      maxScroll =
-        document.documentElement.scrollHeight -
-        document.documentElement.clientHeight;
-    };
-
     const updateProgress = () => {
       ticking = false;
+      const maxScroll =
+        document.documentElement.scrollHeight -
+        document.documentElement.clientHeight;
       const winScroll =
         document.body.scrollTop || document.documentElement.scrollTop;
       const ratio =
         maxScroll > 0 ? Math.min(1, Math.max(0, winScroll / maxScroll)) : 0;
       progressBar.style.transform = `scaleX(${ratio})`;
     };
-
-    window.addEventListener("resize", refreshHeight, { passive: true });
-    window.addEventListener("load", refreshHeight, { once: true });
     document.addEventListener(
       "scroll",
       () => {
@@ -263,76 +291,28 @@ const nextPost =
       { passive: true }
     );
   }
-  setupProgressBar();
 
-  /** Attaches links to headings inside the article body,
-   *  allowing sharing of sections easily */
-  function addHeadingLinks() {
-    const headings = Array.from(
-      document.querySelectorAll(
-        "#article h2, #article h3, #article h4, #article h5, #article h6"
-      )
+  // Single delegated click listener for build-time code copy buttons
+  document.getElementById("article")?.addEventListener("click", async event => {
+    const btn = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      ".copy-code"
     );
-    for (const heading of headings) {
-      if (!heading.id) continue;
-      heading.classList.add("group");
-      const link = document.createElement("a");
-      link.className =
-        "heading-link ml-2 opacity-0 group-hover:opacity-100 focus:opacity-100";
-      link.href = "#" + heading.id;
-
-      const span = document.createElement("span");
-      span.ariaHidden = "true";
-      span.innerText = "#";
-      link.appendChild(span);
-      heading.appendChild(link);
-    }
-  }
-  addHeadingLinks();
-
-  /** Attaches copy buttons to code blocks in the document,
-   * allowing users to copy code easily. */
-  function attachCopyButtons() {
-    const copyButtonLabel = "复制";
-    const copiedButtonLabel = "已复制";
-    const codeBlocks = Array.from(document.querySelectorAll("#article pre"));
-
-    for (const codeBlock of codeBlocks) {
-      const wrapper = document.createElement("div");
-      wrapper.style.position = "relative";
-
-      const copyButton = document.createElement("button");
-      copyButton.type = "button";
-      copyButton.className =
-        "copy-code absolute right-3 -top-3 rounded bg-skin-card px-2 py-1 text-xs leading-4 text-skin-base font-medium";
-      copyButton.innerText = copyButtonLabel;
-      codeBlock.setAttribute("tabindex", "0");
-      codeBlock.appendChild(copyButton);
-
-      codeBlock?.parentNode?.insertBefore(wrapper, codeBlock);
-      wrapper.appendChild(codeBlock);
-
-      copyButton.addEventListener("click", async () => {
-        await copyCode(codeBlock, copyButton);
-      });
-    }
-
-    async function copyCode(block, button) {
-      const code = block.querySelector("code");
-      const text = code?.innerText;
-
-      await navigator.clipboard.writeText(text ?? "");
-      button.innerText = copiedButtonLabel;
-
+    if (!btn) return;
+    const code = btn.closest(".code-block")?.querySelector("pre code");
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(
+        (code as HTMLElement).innerText ?? ""
+      );
+      btn.textContent = "已复制";
       setTimeout(() => {
-        button.innerText = copyButtonLabel;
+        btn.textContent = "复制";
       }, 700);
+    } catch {
+      // Clipboard API may be unavailable in non-secure contexts
     }
-  }
-  attachCopyButtons();
+  });
 
-  /** Scrolls the document to the top when
-   * the "Back to Top" button is clicked. */
   document.querySelector("#back-to-top")?.addEventListener("click", () => {
     document.body.scrollTop = 0;
     document.documentElement.scrollTop = 0;

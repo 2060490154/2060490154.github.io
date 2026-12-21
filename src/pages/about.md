@@ -17,7 +17,7 @@ title: "关于我"
 
 ### 关于这个博客
 
-- **技术栈**：基于 Astro 框架与 AstroPaper 主题构建，托管于 Cloudflare Pages。
+- **技术栈**：基于 Astro 框架与 AstroPaper 主题构建，由日本 Azure 东京 Caddy 静态直出，Cloudflare Pages 热备。
 - **建站初衷**：记录技术折腾、学习笔记以及生活随笔。也为了防止以前薅过的羊毛和学过的东西遗忘。
 
 ### 社交链接
