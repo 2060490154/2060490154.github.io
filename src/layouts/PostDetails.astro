@@ -54,6 +54,7 @@ const ogUrl = new URL(ogImageUrl ?? `/posts/${slugifyStr(title)}.png`, siteBase)
 
 const layoutProps = {
   title: `${title} | ${SITE.title}`,
+  headline: title,
   author,
   description,
   pubDatetime,

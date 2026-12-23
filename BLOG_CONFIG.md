@@ -32,7 +32,7 @@
 * **TypeScript / Lint**：TypeScript 6.0.x（`@astrojs/check` 与 `typescript-eslint` 暂未支持 TS 7）+ ESLint 10 + Prettier 3
 * **离线字体与降级**：
   * **正文字体**：纯原生系统字体栈（macOS/iOS 苹方与 SFMono，Windows 微软雅黑与 Consolas，Linux 文泉驿微米黑与 Liberation Mono）。彻底移除外部 Google Fonts 网络依赖，0ms 渲染无闪烁。
-  * **OpenGraph 本地字体**：`src/assets/fonts/regular.ttf` 与 `bold.ttf` 用于编译期 Satori 西文封面渲染；若标题/简介包含中文等非 ASCII 字符，优先读取可选的本地 `cjk-regular.ttf` / `cjk-bold.ttf`，否则自动按字符子集从 Google Fonts 拉取 `Noto Sans SC`（带 8s 超时与容错降级）。
+  * **OpenGraph 本地字体与缓存**：`src/assets/fonts/regular.ttf` 与 `bold.ttf` 用于编译期 Satori 西文封面渲染（进程内记忆化复用）；若标题/简介包含中文等非 ASCII 字符，优先读取可选的本地 `cjk-regular.ttf` / `cjk-bold.ttf`，否则合并全站 frontmatter 标题/作者与当前文本的非 ASCII 字符为一个共享字符池，10ms 批次内合并去重后每字重最多拉取一次 `Noto Sans SC` 子集（8s 超时）。下载的子集按池哈希缓存到 `node_modules/.cache/blog-og-fonts/`（不入 git），热缓存构建**零字体网络请求、可离线重建**；网络失败且池有扩容时自动降级到最近一次成功的磁盘缓存字体。
 
 ### 常用本地命令
 ```bash
@@ -108,7 +108,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 * **Callout 样式按需加载**：`rehype-callouts/theme/obsidian?url` 仅在检测到 `> [!type]` 时插入。
 * **排版样式按需加载**：`.prose` 规则位于 `src/styles/prose.css`，仅文章页/关于页引入。
 * **评论区点击加载**：`src/components/Comments.astro` 默认只渲染按钮，读者点击后才注入 giscus 脚本；不点评论不发起第三方请求，也不再常驻 `dns-prefetch`。
-* **原生搜索**：`src/components/SearchBar.astro` 使用原生 TypeScript 归一化子串/多关键词匹配，无 React、无 Fuse.js，支持中文单字（如“学”、“天”）。
+* **原生搜索**：`src/components/SearchBar.astro` 使用原生 TypeScript 归一化子串/多关键词匹配，无 React、无 Fuse.js，支持中文单字（如“学”、“天”）。`/search/` 与 404 页面带 `noindex, follow`，且 `/search/` 已从 sitemap 排除（`robots.txt` 不禁抓以便爬虫读取 `noindex`）。
 * **主题脚本内联**：主题切换脚本内联在 `Layout.astro` 的 `<head>`，消除额外请求。
 
 ---
@@ -191,7 +191,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 | :--- | :--- | :--- |
 | 写新文章 | `pnpm new "标题"` | 生成 `src/content/blog/标题.md`，frontmatter 已按 schema 填好；可加 `--tags 随笔,学习笔记`、`--desc "一句话简介"`、`--slug my-post`、`--featured`、`--draft` |
 | 发布 | `pnpm ship` | `git add -A` → commit → 与远端对齐 → push；本机存在东京 SSH key 时自动构建并同步 `dist/` 到东京 `/srv/blog`，有 CF Token 时再清 Pages 热备缓存（`--no-flush` 跳过）。`--check` 先本地打包；`--dry-run` 只汇报不落地。push 成功后若东京同步失败会以非零码退出，提示修复后重跑 `pnpm deploy:tokyo`，不再静默吞错 |
-| 仅部署东京 | `pnpm deploy:tokyo` | 构建并同步 `dist/` 到东京 `/srv/blog` 后平滑 reload Caddy；`--no-build` 跳过构建 |
+| 仅部署东京 | `pnpm deploy:tokyo` | 通过**单次 SSH 会话**上传 tar 包并解包到独立时间戳临时目录，远端先备份 `/srv/blog` 再执行两阶段 `rsync`（先传 `_astro`，再同步其余文件并保留旧 `_astro` 哈希资源），最后 `sudo -n systemctl reload caddy`；远端中途失败自动用备份回滚，临时目录自动清理。`--no-build` 跳过构建；`--dry-run` 仅本地打包预览，不连接服务器 |
 | 清热备缓存 | `pnpm flush` | 清 Cloudflare Pages 热备边缘缓存（支持 `--wait <秒>` / `--dry-run`，令牌读 `CLOUDFLARE_API_TOKEN` 或 `~/.cloudflare/api-token`）；主站东京无共享边缘缓存，正常发版不需要清 |
 
 * **分叉保护**：`pnpm ship` 发现本地与 `origin/main` 分叉会直接停下，让你先 `git pull --rebase`，绝不自动 merge 或 force push。
@@ -204,7 +204,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 
 * **自动发布与校验**：
   * `.github/workflows/ci.yml` 在 push 到 main 和 PR 时跑 `lint` / `format:check` / `check`（`pnpm run check` 跑一次 `astro check`），随后用 `pnpm exec astro build` 打包（不重复执行 check）；Node 读 `.node-version`，pnpm 由 `pnpm/action-setup` 精确安装 `12.29.0`（与 Dockerfile、本地一致），安装依赖带 `--frozen-lockfile`。
-  * `deploy-tokyo` 与 `purge-cache` 任务在对应 Secret 未配置时会静默跳过并显示 success。当前 GitHub 仓库未配置这两个 Actions Secret，实际东京部署与 Pages 清缓存由本地 `pnpm ship` 使用本机 SSH key 与 `~/.cloudflare/api-token` 完成。**不要同时开启 CI 自动部署和本地 `ship` 自动部署**：若以后在 GitHub 配置 `AZURE_TOKYO_SSH_KEY` 让 CI 部署东京，本地发布请加 `--no-deploy` 避免两个 rsync 并发写同一 `/srv/blog`。另外 CI 与本地部署脚本只同步 `dist/`、不重传 `deploy/Caddyfile`；修改 Caddyfile 后需单独上传到服务器 Caddy 配置路径，先 `caddy validate` 再 reload。
+  * `deploy-tokyo` 与 `purge-cache` 任务在对应 Secret 未配置时仍显示 success，但会在步骤 Summary 和运行 Notice 中写明跳过原因（不再是完全无提示的静默跳过）。当前 GitHub 仓库未配置这两个 Actions Secret，实际东京部署与 Pages 清缓存由本地 `pnpm ship` 使用本机 SSH key 与 `~/.cloudflare/api-token` 完成。**不要同时开启 CI 自动部署和本地 `ship` 自动部署**：若以后在 GitHub 配置 `AZURE_TOKYO_SSH_KEY` 让 CI 部署东京，本地发布请加 `--no-deploy` 避免两个 rsync 并发写同一 `/srv/blog`。另外 CI 与本地部署脚本只同步 `dist/`、不重传 `deploy/Caddyfile`；修改 Caddyfile 后需单独上传到服务器 Caddy 配置路径，先 `caddy validate` 再 reload。
   * Cloudflare Pages 热备会自动拉取 GitHub 构建上线，通常 15~30 秒；`purge-cache` 任务在配置 `CLOUDFLARE_API_TOKEN` 后自动清热备缓存。
   * `pnpm-workspace.yaml` 只有 `allowBuilds` 没有 `packages`，pnpm 9 会报错，必须使用 pnpm ≥10。
   * `src/content/blog/` 不参与 Prettier（格式化器会重排中文长句、压扁代码块示例），已在 `.prettierignore` 排除。
@@ -275,6 +275,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 
 ### 部署与排障提醒
 
+* **服务器 UFW 有 SSH 连接限速**：`22/tcp LIMIT` 规则限制同一来源 IP **30 秒内最多 6 个新 TCP 连接**（超出直接在内核层 `REJECT`，sshd 日志里不会有记录）。新版 `deploy-tokyo` 已把上传、同步和 reload 合并为**单次 SSH 会话**以避开此限制；手动排障或连续跑多次脚本时也不要在 30 秒内连开 6 条以上 `ssh`/`scp`。不要为部署方便直接删除这条防爆破规则。
 * **CI 的 `deploy-tokyo` 跳过不会报错**：`.github/workflows/ci.yml` 在 `AZURE_TOKYO_SSH_KEY` 未配置（或目标主机 Secret 不对）时会打印跳过并 `exit 0`，任务仍显示 success。推送后建议用 `curl -I https://ljx520.me/` 看 `last-modified` / `link` 中的 CSS 文件名，或直接执行 `pnpm deploy:tokyo --no-build` 兜底。
 * **HTTP/3 排障顺序**：`ss -lntup | grep :443` 看 Caddy UDP 监听 → `sudo nft list chain ip filter ufw-user-input | grep 'udp dport 443'` 看 UFW 计数 → Azure NSG 看 `Allow-Blog-HTTP3`（UDP 443 → `10.10.1.5`）→ 从国内节点用支持 HTTP/3 的 curl 或 QUIC 客户端验证。
 * **当前已达成**：页面层可免费优化的项目（CSS 拆分、评论/公式/Callout 按需加载、搜索去 Fuse、OG 路由修复、404 no-store、HTTP/3 确认）均已落地；剩余仅 `dev.svg` 等低收益项与付费/备案线路方案。

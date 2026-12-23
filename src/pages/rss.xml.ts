@@ -1,7 +1,7 @@
 import rss from "@astrojs/rss";
 import { getCollection } from "astro:content";
 import getSortedPosts from "@utils/getSortedPosts";
-import { SITE } from "@config";
+import { LOCALE, SITE } from "@config";
 
 export async function GET() {
   const posts = await getCollection("blog");
@@ -10,6 +10,7 @@ export async function GET() {
     title: SITE.title,
     description: SITE.desc,
     site: SITE.website,
+    customData: `<language>${LOCALE.lang}</language>`,
     items: sortedPosts.map(({ data, id }) => ({
       link: `posts/${id}/`,
       title: data.title,

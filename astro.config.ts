@@ -207,7 +207,8 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: page => {
-        const pathname = new URL(page).pathname.replace(/\/+$/, "");
+        const pathname = new URL(page).pathname.replace(/\/+$/, "") || "/";
+        if (pathname === "/search") return false;
         return SITE.showArchives || pathname !== "/archives";
       },
     }),

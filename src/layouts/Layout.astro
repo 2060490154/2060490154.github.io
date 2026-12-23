@@ -1,5 +1,5 @@
 ---
-import { LOCALE, SITE } from "@config";
+import { LOCALE, SITE, SOCIALS } from "@config";
 import "@styles/base.css";
 
 const googleSiteVerification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION;
@@ -15,6 +15,8 @@ export interface Props {
   modDatetime?: Date | null;
   scrollSmooth?: boolean;
   pageType?: "website" | "article" | "profile";
+  headline?: string;
+  noindex?: boolean;
 }
 
 const {
@@ -28,6 +30,8 @@ const {
   modDatetime,
   scrollSmooth = false,
   pageType,
+  headline: articleHeadline,
+  noindex = false,
 } = Astro.props;
 
 const siteBase = Astro.site ?? Astro.url.origin;
@@ -54,49 +58,49 @@ const speculationRules = {
 };
 
 const resolvedType = pageType ?? (pubDatetime ? "article" : "website");
+const isHomePage = Astro.url.pathname === "/";
+const socialUrls = SOCIALS.filter(
+  s => s.active && s.href.startsWith("http")
+).map(s => s.href);
+const authorPerson = {
+  "@type": "Person",
+  name: `${author}`,
+  url: `${profile}`,
+  ...(socialUrls.length > 0 && { sameAs: socialUrls }),
+};
 
 const structuredData =
   resolvedType === "article"
     ? {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
-        headline: `${title}`,
+        headline: articleHeadline ?? title,
+        description: `${description}`,
         image: `${socialImageURL}`,
         mainEntityOfPage: canonicalURL,
         ...(pubDatetime && { datePublished: pubDatetime.toISOString() }),
         ...(modDatetime && { dateModified: modDatetime.toISOString() }),
-        author: [
-          {
-            "@type": "Person",
-            name: `${author}`,
-            url: `${profile}`,
-          },
-        ],
+        author: [authorPerson],
       }
     : resolvedType === "profile"
       ? {
           "@context": "https://schema.org",
           "@type": "ProfilePage",
           name: `${title}`,
-          url: canonicalURL,
-          mainEntity: {
-            "@type": "Person",
-            name: `${author}`,
-            url: `${profile}`,
-          },
-        }
-      : {
-          "@context": "https://schema.org",
-          "@type": "WebSite",
-          name: `${title}`,
-          url: canonicalURL,
           description: `${description}`,
-          author: {
-            "@type": "Person",
-            name: `${author}`,
-            url: `${profile}`,
-          },
-        };
+          url: canonicalURL,
+          mainEntity: authorPerson,
+        }
+      : isHomePage
+        ? {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: SITE.title,
+            url: new URL("/", siteBase).href,
+            description: SITE.desc,
+            author: authorPerson,
+          }
+        : null;
 ---
 
 <html
@@ -116,6 +120,7 @@ const structuredData =
     <meta name="title" content={title} />
     <meta name="description" content={description} />
     <meta name="author" content={author} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link
       rel="alternate"
@@ -131,6 +136,7 @@ const structuredData =
     <meta property="og:image" content={socialImageURL} />
     <meta property="og:type" content={resolvedType} />
     <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:locale" content={LOCALE.lang.replace("-", "_")} />
 
     <!-- Article Published/Modified time -->
     {pubDatetime && (
@@ -147,18 +153,20 @@ const structuredData =
     )}
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content={canonicalURL} />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
-    <meta property="twitter:image" content={socialImageURL} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalURL} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImageURL} />
 
     <!-- Google JSON-LD Structured data -->
-    <script
-      is:inline
-      type="application/ld+json"
-      set:html={JSON.stringify(structuredData)}
-    />
+    {structuredData && (
+      <script
+        is:inline
+        type="application/ld+json"
+        set:html={JSON.stringify(structuredData)}
+      />
+    )}
     <meta name="theme-color" content="#f6eee1" />
     <script is:inline>
       (() => {

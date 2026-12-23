@@ -77,6 +77,12 @@ jobs:
         run: |
           if [ -z "$AZURE_TOKYO_SSH_KEY" ]; then
             echo "AZURE_TOKYO_SSH_KEY secret not configured; skipping Azure Tokyo deploy."
+            {
+              echo "### Tokyo deploy skipped"
+              echo ""
+              echo '`AZURE_TOKYO_SSH_KEY` Secret 未配置，CI 已跳过东京自动部署（任务仍显示 success）。请确认本次改动已通过本地 `pnpm deploy:tokyo` 同步。'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Tokyo deploy skipped::AZURE_TOKYO_SSH_KEY secret not configured"
             exit 0
           fi
           install -m 700 -d ~/.ssh
@@ -111,6 +117,12 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "CLOUDFLARE_API_TOKEN secret not configured; skipping automatic cache purge."
+            {
+              echo "### Cache purge skipped"
+              echo ""
+              echo '`CLOUDFLARE_API_TOKEN` Secret 未配置，CI 已跳过边缘缓存清理（任务仍显示 success）。本地发布可通过 `pnpm flush` 清理。'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Cache purge skipped::CLOUDFLARE_API_TOKEN secret not configured"
             exit 0
           fi
           node scripts/flush-cache.mjs --wait 15
