@@ -129,6 +129,8 @@ const structuredData =
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:image" content={socialImageURL} />
+    <meta property="og:type" content={resolvedType} />
+    <meta property="og:site_name" content={SITE.title} />
 
     <!-- Article Published/Modified time -->
     {pubDatetime && (
@@ -160,8 +162,14 @@ const structuredData =
     <meta name="theme-color" content="#f6eee1" />
     <script is:inline>
       (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem("theme");
+        } catch {
+          // Storage may be disabled; fall back to system preference.
+        }
         const t =
-          localStorage.getItem("theme") ||
+          stored ||
           (matchMedia("(prefers-color-scheme:dark)").matches
             ? "dark"
             : "light");
@@ -203,7 +211,13 @@ const structuredData =
 
       function applyTheme(theme: Theme, persist: boolean) {
         themeValue = theme;
-        if (persist) localStorage.setItem("theme", theme);
+        if (persist) {
+          try {
+            localStorage.setItem("theme", theme);
+          } catch {
+            // Storage may be disabled; still apply theme to the current page.
+          }
+        }
         document.documentElement.dataset.theme = theme;
         document.querySelector("#theme-btn")?.setAttribute("aria-label", theme);
         document

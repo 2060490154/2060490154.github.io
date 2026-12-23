@@ -89,9 +89,9 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 * **文章页**：`public, max-age=3600, stale-while-revalidate=604800`
 * **关于 / 搜索**：`public, max-age=3600, stale-while-revalidate=86400`
 * **RSS**：`max-age=600`；`robots.txt` / `sitemap*`：`max-age=60`
-* **404**：`Cache-Control: no-store`，不继承文章页缓存
-* **安全头**：HSTS、CSP（`frame-ancestors` / `object-src` / `base-uri`）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy`
-* **预加载**：构建期只把首页实际引用的全局 CSS 写入 `dist/_caddy_early_hints.conf` 的 `Link: <...>; rel=preload; as=style`；页面专属 CSS 不预加载
+* **错误响应**：`handle_errors` 对所有错误响应复用安全头并设置 `Cache-Control: no-store`；404 返回定制 `404.html`（HTTP 状态仍为 404，`Link` 预加载头仅 2xx 输出）；`/_headers`、`/_caddy_early_hints.conf`、`/404.html` 直链用 `error` 走统一 404
+* **安全头**：HSTS、CSP（`frame-ancestors` / `object-src` / `base-uri`）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`、`Permissions-Policy`；主站、`www` 301 与 IP 站点块均移除 `Server`
+* **预加载**：构建期只把首页实际引用的全局 CSS 写入 `dist/_caddy_early_hints.conf` 的 `Link: <...>; rel=preload; as=style`（仅 2xx 最终响应头，非 103）；页面专属 CSS 不预加载
 * **传输**：HTTP/3（UDP 443，北京华为云实测 QUIC 握手约 131–141ms）、TLS 1.3、预压缩 Brotli-11 `.br` 直出（回退 `encode zstd gzip`）
 
 ### 2. 构建期预压缩与按需样式
@@ -190,7 +190,7 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
 | 场景 | 命令 | 说明 |
 | :--- | :--- | :--- |
 | 写新文章 | `pnpm new "标题"` | 生成 `src/content/blog/标题.md`，frontmatter 已按 schema 填好；可加 `--tags 随笔,学习笔记`、`--desc "一句话简介"`、`--slug my-post`、`--featured`、`--draft` |
-| 发布 | `pnpm ship` | `git add -A` → commit → 与远端对齐 → push；本机存在东京 SSH key 时自动构建并同步 `dist/` 到东京 `/srv/blog`，有 CF Token 时再清 Pages 热备缓存（`--no-flush` 跳过）。`--check` 先本地打包；`--dry-run` 只汇报不落地 |
+| 发布 | `pnpm ship` | `git add -A` → commit → 与远端对齐 → push；本机存在东京 SSH key 时自动构建并同步 `dist/` 到东京 `/srv/blog`，有 CF Token 时再清 Pages 热备缓存（`--no-flush` 跳过）。`--check` 先本地打包；`--dry-run` 只汇报不落地。push 成功后若东京同步失败会以非零码退出，提示修复后重跑 `pnpm deploy:tokyo`，不再静默吞错 |
 | 仅部署东京 | `pnpm deploy:tokyo` | 构建并同步 `dist/` 到东京 `/srv/blog` 后平滑 reload Caddy；`--no-build` 跳过构建 |
 | 清热备缓存 | `pnpm flush` | 清 Cloudflare Pages 热备边缘缓存（支持 `--wait <秒>` / `--dry-run`，令牌读 `CLOUDFLARE_API_TOKEN` 或 `~/.cloudflare/api-token`）；主站东京无共享边缘缓存，正常发版不需要清 |
 
@@ -203,8 +203,8 @@ pnpm check         # 单独运行 TypeScript & Astro 模板诊断（pnpm build �
   ```
 
 * **自动发布与校验**：
-  * `.github/workflows/ci.yml` 在 push 到 main 和 PR 时跑 `lint` / `format:check` / `check` / `build`（Node 读 `.node-version`，pnpm 12 + `--frozen-lockfile`）。
-  * `deploy-tokyo` 任务在配置 `AZURE_TOKYO_SSH_KEY` Secret 后推送 `main` 自动同步东京；若 Secret 未配置，该步骤会静默跳过并显示 success，发版后应核对线上 `last-modified` 或执行 `pnpm deploy:tokyo --no-build` 兜底。
+  * `.github/workflows/ci.yml` 在 push 到 main 和 PR 时跑 `lint` / `format:check` / `check`（`pnpm run check` 跑一次 `astro check`），随后用 `pnpm exec astro build` 打包（不重复执行 check）；Node 读 `.node-version`，pnpm 由 `pnpm/action-setup` 精确安装 `12.29.0`（与 Dockerfile、本地一致），安装依赖带 `--frozen-lockfile`。
+  * `deploy-tokyo` 与 `purge-cache` 任务在对应 Secret 未配置时会静默跳过并显示 success。当前 GitHub 仓库未配置这两个 Actions Secret，实际东京部署与 Pages 清缓存由本地 `pnpm ship` 使用本机 SSH key 与 `~/.cloudflare/api-token` 完成。**不要同时开启 CI 自动部署和本地 `ship` 自动部署**：若以后在 GitHub 配置 `AZURE_TOKYO_SSH_KEY` 让 CI 部署东京，本地发布请加 `--no-deploy` 避免两个 rsync 并发写同一 `/srv/blog`。另外 CI 与本地部署脚本只同步 `dist/`、不重传 `deploy/Caddyfile`；修改 Caddyfile 后需单独上传到服务器 Caddy 配置路径，先 `caddy validate` 再 reload。
   * Cloudflare Pages 热备会自动拉取 GitHub 构建上线，通常 15~30 秒；`purge-cache` 任务在配置 `CLOUDFLARE_API_TOKEN` 后自动清热备缓存。
   * `pnpm-workspace.yaml` 只有 `allowBuilds` 没有 `packages`，pnpm 9 会报错，必须使用 pnpm ≥10。
   * `src/content/blog/` 不参与 Prettier（格式化器会重排中文长句、压扁代码块示例），已在 `.prettierignore` 排除。

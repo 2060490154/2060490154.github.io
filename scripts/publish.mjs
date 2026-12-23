@@ -162,8 +162,9 @@ if (!skipDeploy && canDeployTokyo()) {
   try {
     deployTokyo({ build: !withCheck });
   } catch (error) {
-    say(
-      `  · 同步日本 Azure 东京节点失败（${error instanceof Error ? error.message : String(error)}），可稍后手动执行 pnpm deploy:tokyo`
+    fail(
+      `代码已推送到 ${REMOTE}/${BRANCH}，但同步日本 Azure 东京节点失败`,
+      `${error instanceof Error ? error.message : String(error)}\n  修复后重跑：pnpm deploy:tokyo`
     );
   }
 } else if (!skipDeploy) {

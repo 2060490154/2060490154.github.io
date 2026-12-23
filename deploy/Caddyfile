@@ -4,7 +4,21 @@
 	default_bind 10.10.1.5
 }
 
+(security_headers) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=15552000"
+		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	}
+}
+
 http://20.46.176.27 {
+	header -Server
+
 	handle /healthz {
 		respond "ok" 200
 	}
@@ -14,6 +28,7 @@ http://20.46.176.27 {
 }
 
 www.ljx520.me {
+	header -Server
 	redir https://ljx520.me{uri} 301
 }
 
@@ -31,19 +46,11 @@ ljx520.me {
 	}
 
 	# Block internal deploy/config files from public access
-	@internal path /_headers /_caddy_early_hints.conf
-	respond @internal 404
+	@internal path /_headers /_caddy_early_hints.conf /404.html
+	error @internal 404
 
 	# Global security headers (aligned with public/_headers)
-	header {
-		-Server
-		Strict-Transport-Security "max-age=15552000"
-		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
-		X-Frame-Options "DENY"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-	}
+	import security_headers
 
 	# Immutable hashed build assets
 	@immutable path /_astro/*
@@ -86,9 +93,11 @@ ljx520.me {
 	}
 
 	handle_errors {
+		import security_headers
+		header Cache-Control "no-store"
+
 		@404 expression {err.status_code} == 404
 		handle @404 {
-			header Cache-Control "no-store"
 			rewrite * /404.html
 			file_server {
 				precompressed zstd br gzip

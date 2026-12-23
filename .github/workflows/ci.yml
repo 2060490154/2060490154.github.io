@@ -24,7 +24,7 @@ jobs:
       - name: "📦 Setup pnpm"
         uses: pnpm/action-setup@v4
         with:
-          version: 12
+          version: 12.29.0
 
       - name: "🔧 Setup Node.js"
         uses: actions/setup-node@v4
@@ -45,7 +45,7 @@ jobs:
         run: pnpm run check
 
       - name: "🚀 Build the project"
-        run: pnpm run build
+        run: pnpm exec astro build
 
       - name: "📦 Upload built site artifact"
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

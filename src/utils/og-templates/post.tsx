@@ -13,33 +13,33 @@ export default async (post: CollectionEntry<"blog">) => {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
+        position: "relative",
+        color: "#000",
       }}
     >
       <div
         style={{
           position: "absolute",
-          top: "-1px",
-          right: "-1px",
-          border: "4px solid #000",
-          background: "#ecebeb",
-          opacity: "0.9",
+          top: "73px",
+          left: "82px",
+          zIndex: 0,
+          background: "#e5e0e0",
           borderRadius: "4px",
-          display: "flex",
-          justifyContent: "center",
-          margin: "2.5rem",
-          width: "88%",
-          height: "80%",
+          width: "1056px",
+          height: "504px",
         }}
       />
 
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           border: "4px solid #000",
           background: "#fefbfb",
+          color: "#000",
           borderRadius: "4px",
           display: "flex",
           justifyContent: "center",
-          margin: "2rem",
           width: "88%",
           height: "80%",
         }}
